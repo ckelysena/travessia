@@ -43,7 +43,7 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin }
           );
         })}
         <Link
-          href="/#novo-projeto"
+          href="/?lista=1#novo-projeto"
           className="mt-1.5 rounded-[10px] border-[1.5px] border-dashed border-[#57557A] px-3 py-2.5 text-[#D6D4E3] no-underline hover:bg-[#25233A]"
         >
           + Novo projeto

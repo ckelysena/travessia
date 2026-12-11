@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { LAST_PROJECT_COOKIE } from "@/lib/last-project";
 import { Sidebar } from "@/components/sidebar";
 import { MobileNav } from "@/components/mobile-nav";
 import { MobileTop } from "@/components/mobile-top";
@@ -6,8 +9,16 @@ import { getMe, getMyProjects, getPeopleToChoose } from "@/lib/data";
 import { plural } from "@/lib/format";
 import { createProject } from "./actions";
 
-export default async function Home() {
-  const [me, projects] = await Promise.all([getMe(), getMyProjects()]);
+export default async function Home({ searchParams }: PageProps<"/">) {
+  const [me, projects, query, jar] = await Promise.all([getMe(), getMyProjects(), searchParams, cookies()]);
+
+  // Ao entrar, abre direto o projeto (o último aberto ou, se não houver, o mais recente).
+  // A lista de projetos continua acessível em /?lista=1.
+  if (projects.length > 0 && query.lista === undefined) {
+    const last = jar.get(LAST_PROJECT_COOKIE)?.value;
+    const target = projects.find((p) => p.id === last) ?? projects[projects.length - 1];
+    redirect(`/p/${target.id}`);
+  }
   const people = await getPeopleToChoose();
 
   return (

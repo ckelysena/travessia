@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { LAST_PROJECT_COOKIE } from "@/lib/last-project";
 
 const PUBLIC_PATHS = ["/login", "/auth"];
 
@@ -50,6 +51,17 @@ export async function updateSession(request: NextRequest) {
     url.search = "";
     url.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(url);
+  }
+
+  // Lembra o último projeto aberto, para abrir direto nele na próxima entrada.
+  const opened = user ? path.match(/^\/p\/([0-9a-f-]{36})(?:\/|$)/i) : null;
+  if (opened) {
+    response.cookies.set(LAST_PROJECT_COOKIE, opened[1], {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: "lax",
+      httpOnly: true,
+    });
   }
 
   return response;

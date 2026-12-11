@@ -22,7 +22,7 @@ const icons = {
 export function MobileNav({ projectId, pending }: { projectId?: string; pending?: number }) {
   const path = usePathname();
   const items = [
-    { key: "projetos", label: "Projetos", href: "/", on: path === "/" },
+    { key: "projetos", label: "Projetos", href: "/?lista=1", on: path === "/" },
     ...(projectId
       ? [
           { key: "ideias", label: "Ideias", href: `/p/${projectId}`, on: path === `/p/${projectId}` || path.startsWith(`/p/${projectId}/i/`) || path.endsWith("/nova") },
