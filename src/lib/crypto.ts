@@ -30,3 +30,16 @@ export function keyHint(plain: string): string {
   const t = plain.trim();
   return t.length <= 8 ? "••••" : `${t.slice(0, 4)}…${t.slice(-4)}`;
 }
+
+/**
+ * Lê uma chave guardada. Se a APP_ENCRYPTION_KEY tiver sido trocada (ou o dado
+ * estiver corrompido), devolve null em vez de quebrar: a tela Minha IA deve
+ * então pedir que a pessoa cole a chave de novo.
+ */
+export function tryDecryptSecret(stored: string): string | null {
+  try {
+    return decryptSecret(stored);
+  } catch {
+    return null;
+  }
+}
