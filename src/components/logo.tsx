@@ -1,4 +1,4 @@
-export function BridgeIcon({ size = 30, ink = "#1C1B29" }: { size?: number; ink?: string }) {
+export function BridgeIcon({ size = 30, ink = "var(--color-tinta)" }: { size?: number; ink?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 30 30" aria-hidden="true">
       <path d="M4 22C8 10 22 10 26 22" stroke={ink} strokeWidth="2.6" fill="none" strokeLinecap="round" />
@@ -9,7 +9,7 @@ export function BridgeIcon({ size = 30, ink = "#1C1B29" }: { size?: number; ink?
   );
 }
 
-export function Logo({ size = 30, ink = "#1C1B29", textSize = 24 }: { size?: number; ink?: string; textSize?: number }) {
+export function Logo({ size = 30, ink = "var(--color-tinta)", textSize = 24 }: { size?: number; ink?: string; textSize?: number }) {
   return (
     <span className="flex items-center gap-2.5">
       <BridgeIcon size={size} ink={ink} />

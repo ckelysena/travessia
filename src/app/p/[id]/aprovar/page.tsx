@@ -44,7 +44,7 @@ export default async function ApprovalPage({ params, searchParams }: PageProps<"
           : `Só ${organizer?.name ?? "a organizadora"} aprova o que entra nas ideias. Aqui você acompanha o que está esperando.`}
       </p>
 
-      <div role="tablist" aria-label="Tipo de item" className="grid grid-cols-3 gap-1 rounded-xl bg-[#E1E0EA] p-1">
+      <div role="tablist" aria-label="Tipo de item" className="grid grid-cols-3 gap-1 rounded-xl bg-sutil p-1">
         {TABS.map((t) => (
           <Link
             key={t.key}
@@ -52,7 +52,7 @@ export default async function ApprovalPage({ params, searchParams }: PageProps<"
             aria-selected={tab === t.key}
             href={`/p/${id}/aprovar?aba=${t.key}`}
             className={`flex min-h-10 items-center justify-center rounded-[9px] px-2 text-center text-[13px] font-semibold no-underline sm:text-sm ${
-              tab === t.key ? "bg-tinta text-white" : "text-tinta"
+              tab === t.key ? "bg-botao text-sobre-botao" : "text-tinta"
             }`}
           >
             {t.label} ({lists[t.key].length})
@@ -80,7 +80,7 @@ export default async function ApprovalPage({ params, searchParams }: PageProps<"
 
         {tab === "contribuicoes" &&
           lists.contribuicoes.map((c) => (
-            <div key={c.id} className="flex flex-col gap-2 rounded-[14px] border-2 border-dashed border-[#C9C8D6] bg-cartao p-3.5">
+            <div key={c.id} className="flex flex-col gap-2 rounded-[14px] border-2 border-dashed border-campo bg-cartao p-3.5">
               <Link href={`/p/${id}/i/${c.ideaId}`} className="text-xs font-semibold text-tinta-suave">Para a ideia “{c.ideaTitle}”</Link>
               <span className="flex items-center gap-2 text-[13px] text-tinta-suave">
                 <span className="size-2.5 rounded-full" style={{ background: ctx.people[c.authorId]?.color }} aria-hidden="true" />
@@ -104,8 +104,8 @@ export default async function ApprovalPage({ params, searchParams }: PageProps<"
           lists.ia.map((item) => {
             const isIdea = "title" in item;
             return (
-              <div key={item.id} className="flex flex-col gap-2 rounded-[14px] border-2 border-dashed border-[#D9A21B] bg-[#FFFDF6] p-3.5">
-                <span className="text-xs font-semibold" style={{ color: "#7A5B00" }}>
+              <div key={item.id} className="flex flex-col gap-2 rounded-[14px] border-2 border-dashed border-ia-borda bg-ia-fundo p-3.5">
+                <span className="text-xs font-semibold" style={{ color: "var(--color-ia-tinta)" }}>
                   {isIdea ? "Ideia nova proposta pela IA" : `Para a ideia “${item.ideaTitle}”`} · pedida por {name(item.authorId)}
                 </span>
                 <p className="m-0 text-[15px] leading-normal whitespace-pre-wrap">{isIdea ? `${item.title}\n${item.body}` : item.body}</p>
@@ -115,8 +115,8 @@ export default async function ApprovalPage({ params, searchParams }: PageProps<"
                       <button className={approveBtn}>Aprovar e adicionar</button>
                     </form>
                     <form action={isIdea ? setIdeaStatus.bind(null, id, item.id, "discarded") : setContributionStatus.bind(null, id, item.id, "discarded")}>
-                      <button aria-label="Descartar sugestão" className="grid size-11 place-items-center rounded-[10px] border-[1.5px] border-[#8A7333]">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A3B0E" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                      <button aria-label="Descartar sugestão" className="grid size-11 place-items-center rounded-[10px] border-[1.5px] border-ia-linha">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-ia-tinta)" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                       </button>
                     </form>
                   </div>

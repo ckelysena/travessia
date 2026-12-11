@@ -16,7 +16,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/conta">)
         <main className="flex max-w-[640px] flex-col gap-5 px-5 pt-6 pb-10 lg:px-8 lg:pt-7">
           <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Minha conta</h1>
           {trocar && (
-            <p role="alert" className="m-0 rounded-[14px] border-2 border-dashed border-[#D9A21B] bg-ia-fundo p-4">
+            <p role="alert" className="m-0 rounded-[14px] border-2 border-dashed border-ia-borda bg-ia-fundo p-4">
               <strong>Boas-vindas ao Travessia!</strong> Você entrou com uma senha provisória. Crie a sua própria senha abaixo para continuar.
             </p>
           )}

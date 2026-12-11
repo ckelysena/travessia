@@ -6,7 +6,7 @@ import { organizerOf, plural, shortDate } from "@/lib/format";
 import type { Tool } from "@/lib/types";
 
 const CATEGORIES = ["Banco de dados", "Integração", "Automação", "Hospedagem", "Inteligência artificial", "Pagamentos", "Relatórios", "Design", "Comunicação"];
-const field = "rounded-xl border-[1.5px] border-[#C9C8D6] bg-cartao px-3.5 font-normal";
+const field = "rounded-xl border-[1.5px] border-campo bg-cartao px-3.5 font-normal";
 
 function ToolFields({ tool, categories }: { tool?: Tool; categories: string[] }) {
   const listId = `cats-${tool?.id ?? "nova"}`;
@@ -60,7 +60,7 @@ export default async function ToolsPage({ params }: PageProps<"/p/[id]/ferrament
     return (
       <li
         key={t.id}
-        className={`flex flex-col gap-2 rounded-2xl p-4 ${isPending ? "border-[1.5px] border-dashed border-[#D9A21B] bg-[#FEF6E0]" : "bg-cartao"}`}
+        className={`flex flex-col gap-2 rounded-2xl p-4 ${isPending ? "border-[1.5px] border-dashed border-ia-borda bg-ia-fundo" : "bg-cartao"}`}
         style={isPending ? undefined : { boxShadow: `inset 4px 0 0 ${author?.color ?? "#9A99AA"}` }}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -68,11 +68,11 @@ export default async function ToolsPage({ params }: PageProps<"/p/[id]/ferrament
             <strong className="font-display text-lg leading-tight">{t.name}</strong>
             {t.category && isPending && <span className="ml-2 rounded-full bg-fundo px-2 py-0.5 align-middle text-xs font-semibold text-tinta-suave">{t.category}</span>}
           </div>
-          {isPending && <span className="text-[13px] font-semibold text-[#7A5B00]">Aguardando aprovação</span>}
+          {isPending && <span className="text-[13px] font-semibold text-ia-tinta">Aguardando aprovação</span>}
         </div>
         {t.description && <p className="m-0 text-[15px] whitespace-pre-line">{t.description}</p>}
         {t.link && (
-          <a href={t.link} target="_blank" rel="noopener noreferrer" className="self-start text-sm font-semibold break-all text-[#3B5BDB]">
+          <a href={t.link} target="_blank" rel="noopener noreferrer" className="self-start text-sm font-semibold break-all text-azul">
             {t.link.replace(/^https?:\/\//, "")} ↗
           </a>
         )}
@@ -98,10 +98,10 @@ export default async function ToolsPage({ params }: PageProps<"/p/[id]/ferrament
               <summary className="cursor-pointer font-semibold text-tinta-suave">Editar ou excluir</summary>
               <form action={editTool.bind(null, id, t.id)} className="mt-2 flex flex-col gap-3 rounded-xl bg-fundo p-3">
                 <ToolFields tool={t} categories={categories} />
-                <button className="min-h-10 self-start rounded-[10px] bg-tinta px-4 font-semibold text-white">Salvar alterações</button>
+                <button className="min-h-10 self-start rounded-[10px] bg-botao px-4 font-semibold text-sobre-botao">Salvar alterações</button>
               </form>
               <form action={deleteTool.bind(null, id, t.id)} className="mt-2">
-                <button className="min-h-10 rounded-[10px] px-3 font-semibold text-red-700 hover:bg-red-50">Excluir ferramenta</button>
+                <button className="min-h-10 rounded-[10px] px-3 font-semibold text-erro hover:bg-erro-fundo">Excluir ferramenta</button>
               </form>
             </details>
           </div>
@@ -153,7 +153,7 @@ export default async function ToolsPage({ params }: PageProps<"/p/[id]/ferrament
               ? "Fica registrada com seu nome e aparece em Aguardando aprovação. Aprove para entrar na lista."
               : `Fica registrada com seu nome e entra na lista quando ${organizer?.name ?? "quem organiza"} aprovar.`}
           </span>
-          <button className="min-h-11 rounded-xl bg-tinta px-5 font-semibold text-white">Registrar ferramenta</button>
+          <button className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Registrar ferramenta</button>
         </div>
       </form>
     </main>

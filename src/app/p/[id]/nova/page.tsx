@@ -19,17 +19,17 @@ export default async function NewIdeaPage({ params }: PageProps<"/p/[id]/nova">)
       <form action={proposeIdea.bind(null, id)} className="flex flex-col gap-3.5 rounded-[18px] bg-cartao p-5">
         <label className="flex flex-col gap-1.5 font-semibold">
           A ideia em uma frase
-          <input name="title" required maxLength={200} className="h-12 rounded-xl border-[1.5px] border-[#C9C8D6] px-3.5 font-normal" />
+          <input name="title" required maxLength={200} className="h-12 rounded-xl border-[1.5px] border-campo px-3.5 font-normal" />
         </label>
         <label className="flex flex-col gap-1.5 font-semibold">
           Conte mais (opcional)
-          <textarea name="body" rows={6} placeholder="O problema, para quem é, como funcionaria." className="rounded-xl border-[1.5px] border-[#C9C8D6] px-3.5 py-3 font-normal" />
+          <textarea name="body" rows={6} placeholder="O problema, para quem é, como funcionaria." className="rounded-xl border-[1.5px] border-campo px-3.5 py-3 font-normal" />
         </label>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[13px] text-tinta-suave">
             {isOrganizer ? "Fica registrada com seu nome e vai para a fila de aprovação. Aprove lá para entrar na lista do projeto." : `Fica registrada com seu nome e vai para a aprovação de ${organizer?.name ?? "quem organiza"}.`}
           </span>
-          <button className="min-h-11 rounded-xl bg-tinta px-5 font-semibold text-white">Registrar ideia</button>
+          <button className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Registrar ideia</button>
         </div>
       </form>
     </main>

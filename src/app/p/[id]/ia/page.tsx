@@ -70,7 +70,7 @@ export default async function ProjectChatPage({ params }: PageProps<"/p/[id]/ia"
           />
         </div>
       </main>
-      <aside aria-label="O que a IA está lendo" className="flex flex-col gap-3.5 border-t border-[#DCDBE5] bg-cartao px-[22px] py-7 xl:w-[320px] xl:shrink-0 xl:border-t-0 xl:border-l">
+      <aside aria-label="O que a IA está lendo" className="flex flex-col gap-3.5 border-t border-linha bg-cartao px-[22px] py-7 xl:w-[320px] xl:shrink-0 xl:border-t-0 xl:border-l">
         <h2 className="m-0 text-xl font-bold">O que a IA está lendo</h2>
         <p className="m-0 text-sm text-tinta-suave">Vai junto com cada mensagem, sempre atualizado.</p>
         {[
@@ -78,7 +78,7 @@ export default async function ProjectChatPage({ params }: PageProps<"/p/[id]/ia"
           [plural(ctx.ideas.length, "ideia", "ideias"), "Texto atual, autores e status"],
           [plural(contributions, "contribuição aprovada", "contribuições aprovadas"), "Com o nome de quem escreveu"],
         ].map(([t, s]) => (
-          <div key={t} className="flex flex-col rounded-xl bg-[#F6F6F9] p-3 leading-snug">
+          <div key={t} className="flex flex-col rounded-xl bg-sutil-claro p-3 leading-snug">
             <strong className="text-sm">{t}</strong>
             <span className="text-[13px] text-tinta-suave">{s}</span>
           </div>

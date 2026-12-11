@@ -36,7 +36,7 @@ export function MobileNav({ projectId, pending }: { projectId?: string; pending?
   return (
     <nav
       aria-label="Navegação"
-      className="fixed inset-x-0 bottom-0 z-20 grid h-[76px] border-t border-[#DCDBE5] bg-cartao pb-[env(safe-area-inset-bottom)] text-xs font-semibold lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 grid h-[76px] border-t border-linha bg-cartao pb-[env(safe-area-inset-bottom)] text-xs font-semibold lg:hidden"
       style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
     >
       {items.map((it) => (
@@ -44,12 +44,12 @@ export function MobileNav({ projectId, pending }: { projectId?: string; pending?
           key={it.key}
           href={it.href}
           aria-current={it.on ? "page" : undefined}
-          className={`relative flex flex-col items-center justify-center gap-1 no-underline ${it.on ? "text-[#3B5BDB]" : "text-tinta"}`}
+          className={`relative flex flex-col items-center justify-center gap-1 no-underline ${it.on ? "text-azul" : "text-tinta"}`}
         >
           {icons[it.key]}
           {it.label}
           {!!it.badge && (
-            <span className="absolute top-2.5 left-[54%] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ia px-1 text-[11px] text-tinta">
+            <span className="absolute top-2.5 left-[54%] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ia px-1 text-[11px] text-sobre-ia">
               {it.badge}
             </span>
           )}
