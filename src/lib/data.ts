@@ -41,7 +41,6 @@ export const getMe = cache(async () => {
 export const getMyProjects = cache(async (): Promise<ProjectLink[]> => {
   if (MOCK) return (await import("@/lib/mock")).mockProjects();
   const { supabase, userId } = await requireUser();
-  const me = await getMe();
   const [{ data: memberships }, { data: ideaRows }, { data: allProjects }] = await Promise.all([
     supabase
       .from("project_members")
@@ -49,10 +48,8 @@ export const getMyProjects = cache(async (): Promise<ProjectLink[]> => {
       .eq("user_id", userId)
       .order("joined_at", { ascending: true }),
     supabase.from("ideas").select("project_id").neq("status", "discarded"),
-    // Quem administra vê todos os projetos, inclusive aqueles de que não participa.
-    me.isAdmin
-      ? supabase.from("projects").select("id, name").order("created_at", { ascending: true })
-      : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+    // Todo mundo vê todos os projetos, inclusive aqueles de que não participa (decisão de Ckely).
+    supabase.from("projects").select("id, name").order("created_at", { ascending: true }),
   ]);
   const counts = new Map<string, number>();
   for (const r of ideaRows ?? []) counts.set(r.project_id, (counts.get(r.project_id) ?? 0) + 1);
@@ -77,6 +74,9 @@ function strandOf(parts: { authorId: string; len: number }[], people: Record<str
 export const getProjectContext = cache(async (projectId: string): Promise<ProjectContext> => {
   if (MOCK) return (await import("@/lib/mock")).mockContext(projectId);
   const { supabase, userId } = await requireUser();
+
+  // Quem abre um projeto de que não participa entra nele como colaborador.
+  await supabase.rpc("join_project", { p_project: projectId });
 
   const [{ data: project }, { data: members }, { data: ideas }, { data: contribs }, myProjects] = await Promise.all([
     supabase.from("projects").select("id, name, description").eq("id", projectId).maybeSingle(),
