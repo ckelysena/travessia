@@ -318,3 +318,73 @@ export async function getTools(projectId: string): Promise<import("@/lib/types")
     createdAt: t.created_at,
   }));
 }
+
+// Atividades de todos os projetos, para a tela do menu principal.
+export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard> {
+  if (MOCK) return (await import("@/lib/mock")).mockTasksBoard();
+  const { supabase, userId } = await requireUser();
+  const me = await getMe();
+  const [{ data: tasks }, { data: profiles }, { data: projects }, { data: ideas }, { data: roles }, { data: log }] = await Promise.all([
+    supabase
+      .from("tasks")
+      .select("id, project_id, idea_id, title, status, owner_id, author_id, handoff_to, handoff_note, handoff_at, created_at")
+      .order("created_at", { ascending: true }),
+    supabase.from("profiles").select("id, display_name, color").order("display_name"),
+    supabase.from("projects").select("id, name").order("created_at", { ascending: true }),
+    supabase.from("ideas").select("id, project_id, title").eq("status", "approved").order("created_at", { ascending: true }),
+    supabase.from("project_members").select("project_id").eq("user_id", userId).eq("role", "organizer"),
+    supabase
+      .from("activity_log")
+      .select("id, actor_id, action, project_id, after, created_at")
+      .not("task_id", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(60),
+  ]);
+  const people: Record<string, import("@/lib/types").TaskPerson> = {};
+  for (const p of profiles ?? []) {
+    const name = p.display_name || "Sem nome";
+    people[p.id] = { id: p.id, name, initials: initials(name), color: p.color };
+  }
+  const ideaTitle = new Map((ideas ?? []).map((i) => [i.id, i.title]));
+  return {
+    me: { id: me.id, name: me.name, initials: me.initials, color: me.color, isAdmin: me.isAdmin },
+    tasks: (tasks ?? []).map((t) => ({
+      id: t.id,
+      projectId: t.project_id,
+      ideaId: t.idea_id,
+      ideaTitle: t.idea_id ? ideaTitle.get(t.idea_id) ?? null : null,
+      title: t.title,
+      status: t.status,
+      ownerId: t.owner_id,
+      authorId: t.author_id,
+      handoffTo: t.handoff_to,
+      handoffNote: t.handoff_note,
+      handoffAt: t.handoff_at,
+      createdAt: t.created_at,
+    })),
+    people,
+    projects: projects ?? [],
+    ideas: (ideas ?? []).map((i) => ({ id: i.id, projectId: i.project_id, title: i.title })),
+    moderated: me.isAdmin ? (projects ?? []).map((p) => p.id) : (roles ?? []).map((r) => r.project_id),
+    history: (log ?? []).map((e) => ({
+      id: e.id,
+      actorId: e.actor_id,
+      action: e.action,
+      projectId: e.project_id,
+      after: (e.after ?? {}) as Record<string, string | null>,
+      createdAt: e.created_at,
+    })),
+  };
+}
+
+// Quantos pedidos de passagem esperam a minha resposta (selo no menu).
+export const getIncomingTasks = cache(async (): Promise<number> => {
+  if (MOCK) return 1;
+  try {
+    const { supabase, userId } = await requireUser();
+    const { count } = await supabase.from("tasks").select("id", { count: "exact", head: true }).eq("handoff_to", userId);
+    return count ?? 0;
+  } catch {
+    return 0;
+  }
+});

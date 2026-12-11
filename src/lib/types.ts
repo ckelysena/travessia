@@ -97,3 +97,42 @@ export type Tool = {
   authorId: string;
   createdAt: string;
 };
+
+// Atividades: quem faz o quê, em todos os projetos.
+export type TaskStatus = "todo" | "doing" | "done";
+
+export type TaskPerson = { id: string; name: string; initials: string; color: string };
+
+export type Task = {
+  id: string;
+  projectId: string;
+  ideaId: string | null;
+  ideaTitle: string | null;
+  title: string;
+  status: TaskStatus;
+  ownerId: string;
+  authorId: string;
+  handoffTo: string | null;
+  handoffNote: string;
+  handoffAt: string | null;
+  createdAt: string;
+};
+
+export type TaskEvent = {
+  id: number;
+  actorId: string | null;
+  action: string;
+  projectId: string;
+  after: Record<string, string | null>;
+  createdAt: string;
+};
+
+export type TasksBoard = {
+  me: TaskPerson & { isAdmin: boolean };
+  tasks: Task[];
+  people: Record<string, TaskPerson>;
+  projects: { id: string; name: string }[];
+  ideas: { id: string; projectId: string; title: string }[];
+  moderated: string[];
+  history: TaskEvent[];
+};

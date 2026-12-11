@@ -1,0 +1,168 @@
+import Link from "next/link";
+import { Avatar } from "@/components/avatar";
+import { cancelHandoff, setTaskStatus } from "./actions";
+import { PassButton } from "./client";
+import { IncomingRequests, shortProject, TasksHeader, TasksHistory } from "./parts";
+import { getTasksBoard } from "@/lib/data";
+import { firstName, NEXT_STATUS, pickProject, STATUS_NAME } from "@/lib/tasks";
+import { plural, shortDate } from "@/lib/format";
+import type { Task, TaskPerson } from "@/lib/types";
+
+const CHIP = {
+  todo: "bg-fundo text-tinta-suave",
+  doing: "bg-azul-fundo text-azul-tinta",
+  done: "bg-aprovado-fundo text-aprovado-tinta",
+} as const;
+
+export default async function TasksByPerson({ searchParams }: PageProps<"/atividades">) {
+  const sp = await searchParams;
+  const board = await getTasksBoard();
+  const project = pickProject(board, sp.projeto);
+  const teamTab = sp.ver === "equipe";
+  const me = board.me.id;
+  const projectName = new Map(board.projects.map((p) => [p.id, p.name]));
+  const everyone = Object.values(board.people).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const tasks = board.tasks.filter((t) => !project || t.projectId === project);
+
+  // Uma coluna por pessoa que tem atividade (ou pedido chegando); você primeiro.
+  const ids = new Set<string>([me]);
+  for (const t of tasks) {
+    ids.add(t.ownerId);
+    if (t.handoffTo) ids.add(t.handoffTo);
+  }
+  const lanes = [...ids]
+    .map((id) => board.people[id])
+    .filter((p): p is TaskPerson => !!p)
+    .sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : a.name.localeCompare(b.name, "pt-BR")));
+
+  const mine = tasks.filter((t) => t.ownerId === me && t.status !== "done").length;
+  const where = (t: Task) => `${shortProject(projectName.get(t.projectId) ?? "")}${t.ideaTitle ? ` · ${t.ideaTitle}` : ""}`;
+  const meta = (t: Task) => `Criada por ${t.authorId === me ? "você" : firstName(board.people[t.authorId])} em ${shortDate(t.createdAt)}`;
+
+  const card = (t: Task, lane: TaskPerson) => {
+    const ghost = t.ownerId !== lane.id; // pedido chegando para esta pessoa
+    const mineTask = t.ownerId === me;
+    const canModerate = board.moderated.includes(t.projectId);
+    const to = t.handoffTo ? board.people[t.handoffTo] : undefined;
+    const from = board.people[t.ownerId];
+    return (
+      <article
+        key={`${lane.id}-${t.id}`}
+        className={`flex flex-col gap-2 rounded-[14px] p-3.5 ${ghost ? "border-2 border-dashed border-azul bg-passagem-fundo" : "bg-cartao"} ${!ghost && t.status === "done" ? "opacity-75" : ""}`}
+        style={ghost ? undefined : { boxShadow: `inset 4px 0 0 ${lane.color}` }}
+      >
+        <span className="flex items-center justify-between gap-2">
+          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${CHIP[t.status]}`}>{STATUS_NAME[t.status]}</span>
+          <span className="text-right text-xs text-tinta-suave">{where(t)}</span>
+        </span>
+        <strong className="text-[15px] leading-snug">{t.title}</strong>
+        {ghost ? (
+          <>
+            {t.handoffNote && <span className="text-[13px] text-tinta-suave">“{t.handoffNote}”</span>}
+            <span className="text-[13px] font-semibold text-azul-tinta">Chegando de {firstName(from)}, aguardando aceite</span>
+          </>
+        ) : (
+          <span className="text-[13px] text-tinta-suave">{meta(t)}</span>
+        )}
+        {!ghost && to && (
+          <span className="flex items-center justify-between gap-2 text-[13px] font-semibold text-azul-tinta">
+            Passando para {to.id === me ? "você" : firstName(to)}, aguardando aceite
+            {(mineTask || canModerate) && (
+              <form action={cancelHandoff.bind(null, t.id)}>
+                <button className="min-h-9 rounded-[10px] border-[1.5px] border-campo px-2.5 text-[13px] font-semibold text-tinta">Desfazer</button>
+              </form>
+            )}
+          </span>
+        )}
+        {!ghost && !to && (mineTask || canModerate) && (
+          <span className="flex gap-1.5">
+            {mineTask ? (
+              <PassButton
+                task={t}
+                projectName={projectName.get(t.projectId) ?? "o projeto"}
+                people={everyone}
+                className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-tinta text-sm font-semibold"
+              />
+            ) : (
+              <PassButton
+                task={t}
+                direct
+                projectName={projectName.get(t.projectId) ?? "o projeto"}
+                people={everyone}
+                className="flex min-h-10 flex-1 items-center justify-center rounded-[10px] border-[1.5px] border-campo text-sm font-semibold"
+              />
+            )}
+            <form action={setTaskStatus.bind(null, t.id, NEXT_STATUS[t.status].to)} className="flex flex-1">
+              <button className="min-h-10 flex-1 rounded-[10px] bg-sutil text-sm font-semibold">{NEXT_STATUS[t.status].label}</button>
+            </form>
+          </span>
+        )}
+      </article>
+    );
+  };
+
+  const q = (ver?: string) => {
+    const p = new URLSearchParams();
+    if (project) p.set("projeto", project);
+    if (ver) p.set("ver", ver);
+    const s = p.toString();
+    return `/atividades${s ? `?${s}` : ""}`;
+  };
+
+  return (
+    <main className="flex flex-col gap-6 px-5 pt-6 pb-14 lg:px-9 lg:pt-7">
+      <TasksHeader
+        board={board}
+        view="pessoas"
+        project={project}
+        lead="Quem está fazendo o quê, em todos os projetos. Cada pessoa tem sua coluna, na sua cor. Para passar uma atividade, a outra pessoa precisa aceitar."
+      />
+      <IncomingRequests board={board} project={project} />
+
+      <div role="tablist" aria-label="Mostrar" className="grid grid-cols-2 gap-1 rounded-xl bg-sutil p-1 lg:hidden">
+        <Link href={q()} role="tab" aria-selected={!teamTab} className={`grid min-h-10 place-items-center rounded-[9px] text-sm font-semibold no-underline ${!teamTab ? "bg-botao text-sobre-botao" : "text-tinta"}`}>
+          Com você ({mine})
+        </Link>
+        <Link href={q("equipe")} role="tab" aria-selected={teamTab} className={`grid min-h-10 place-items-center rounded-[9px] text-sm font-semibold no-underline ${teamTab ? "bg-botao text-sobre-botao" : "text-tinta"}`}>
+          Equipe toda ({tasks.length})
+        </Link>
+      </div>
+
+      {board.projects.length === 0 ? (
+        <p className="m-0 rounded-[18px] bg-cartao p-5 text-tinta-suave">Crie um projeto primeiro. As atividades sempre pertencem a um projeto.</p>
+      ) : (
+        <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(250px,1fr))]">
+          {lanes.map((lane) => {
+            const own = tasks.filter((t) => t.ownerId === lane.id);
+            const coming = tasks.filter((t) => t.handoffTo === lane.id);
+            const open = own.filter((t) => t.status !== "done").length;
+            const hideOnPhone = !teamTab && lane.id !== me;
+            return (
+              <section
+                key={lane.id}
+                aria-label={lane.name}
+                className={`${hideOnPhone ? "hidden lg:flex" : "flex"} flex-col gap-2.5 rounded-[18px] bg-sutil p-3.5`}
+                style={{ borderTop: `5px solid ${lane.color}` }}
+              >
+                <div className="flex items-center gap-2.5 px-0.5 pt-0.5 pb-1.5">
+                  <Avatar initials={lane.initials} color={lane.color} size={34} />
+                  <span className="flex min-w-0 flex-col leading-tight">
+                    <strong className="truncate text-[15px]">{lane.id === me ? `Você (${firstName(lane)})` : lane.name}</strong>
+                    <span className="text-[13px] text-tinta-suave">{plural(open, "em aberto", "em aberto")}</span>
+                  </span>
+                </div>
+                {coming.map((t) => card(t, lane))}
+                {own.map((t) => card(t, lane))}
+                {own.length === 0 && coming.length === 0 && (
+                  <p className="m-0 rounded-xl border-[1.5px] border-dashed border-campo px-3 py-5 text-center text-sm text-tinta-suave">Nenhuma atividade ainda.</p>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      <TasksHistory board={board} project={project} title="Histórico das atividades" />
+    </main>
+  );
+}

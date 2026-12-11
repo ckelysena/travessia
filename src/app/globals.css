@@ -32,6 +32,7 @@
   --azul: #3B5BDB;
   --azul-tinta: #2B44A8;
   --azul-fundo: #E3E8FC;
+  --passagem-fundo: #F3F5FE;
   color-scheme: light;
 }
 
@@ -64,6 +65,7 @@
   --azul: #93A8F6;
   --azul-tinta: #B4C3FA;
   --azul-fundo: #252C4E;
+  --passagem-fundo: #1B2038;
   color-scheme: dark;
 }
 
@@ -95,6 +97,7 @@
   --color-azul: var(--azul);
   --color-azul-tinta: var(--azul-tinta);
   --color-azul-fundo: var(--azul-fundo);
+  --color-passagem-fundo: var(--passagem-fundo);
   --font-display: var(--font-bricolage);
   --font-sans: var(--font-figtree);
 }
