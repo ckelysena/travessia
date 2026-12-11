@@ -51,7 +51,7 @@ export function AiRail({
       {suggestions.length === 0 && (
         <div className="flex flex-col gap-2.5 rounded-[14px] border-2 border-dashed border-ia-linha bg-cartao/70 p-3.5">
           <p className="m-0 text-[15px] leading-normal">
-            Nenhuma sugestão da IA para esta ideia. A IA é opcional: tudo no Travessia funciona sem ela.
+            Nenhuma sugestão da IA para esta ideia. A IA é opcional: tudo no TravessIA funciona sem ela.
           </p>
           <Link href={`/p/${projectId}/ia`} className="self-start text-sm font-semibold text-ia-tinta">
             Conversar com a sua IA sobre o projeto

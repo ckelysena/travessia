@@ -7,7 +7,7 @@ const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: [
 const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Travessia",
+  title: "TravessIA",
   description: "Registre ideias e construa com outras pessoas.",
 };
 

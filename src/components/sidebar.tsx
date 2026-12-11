@@ -20,8 +20,8 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin }
       aria-label="Projetos"
       className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col gap-7 overflow-y-auto bg-painel px-5 py-7 text-[#E6E5EE] lg:flex"
     >
-      <Link href="/" aria-label="Travessia, início" className="text-inherit no-underline">
-        <Logo ink="#E6E5EE" />
+      <Link href="/" aria-label="TravessIA, início" className="text-inherit no-underline">
+        <Logo ink="#E6E5EE" accent="#F0B429" />
       </Link>
 
       <div className="flex flex-col gap-1">

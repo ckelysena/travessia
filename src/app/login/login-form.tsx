@@ -61,7 +61,7 @@ export function LoginForm({ next }: { next: string }) {
       </button>
       {forgot && (
         <p role="status" className="m-0 rounded-xl bg-fundo p-3 text-sm text-tinta-suave">
-          Peça ao administrador do Travessia para redefinir sua senha. Ele cria uma senha provisória para você, e no
+          Peça ao administrador do TravessIA para redefinir sua senha. Ele cria uma senha provisória para você, e no
           primeiro acesso o app pede que você crie a sua.
         </p>
       )}

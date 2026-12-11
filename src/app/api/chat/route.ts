@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
-  if (!userId) return Response.json({ error: "Entre de novo no Travessia." }, { status: 401 });
+  if (!userId) return Response.json({ error: "Entre de novo no TravessIA." }, { status: 401 });
 
   const { messages, projectId }: { messages: UIMessage[]; projectId: string } = await req.json();
   const last = messages.at(-1);
