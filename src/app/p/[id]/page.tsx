@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Header } from "@/components/header";
@@ -96,7 +97,9 @@ export default async function ProjectPage({ params }: PageProps<"/p/[id]">) {
                   style={{ borderColor: ai ? "var(--color-ia)" : pending ? "var(--color-linha)" : author?.color }}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="text-lg font-semibold">{idea.title}</h2>
+                    <h2 className="text-lg font-semibold">
+                      <Link href={`/p/${id}/i/${idea.id}`} className="hover:underline">{idea.title}</Link>
+                    </h2>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${
                         pending ? "bg-ia-fundo text-tinta" : "bg-aprovado-fundo text-aprovado"
