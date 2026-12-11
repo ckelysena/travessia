@@ -41,20 +41,25 @@ export const getMe = cache(async () => {
 export const getMyProjects = cache(async (): Promise<ProjectLink[]> => {
   if (MOCK) return (await import("@/lib/mock")).mockProjects();
   const { supabase, userId } = await requireUser();
-  const [{ data: memberships }, { data: ideaRows }] = await Promise.all([
+  const [{ data: memberships }, { data: ideaRows }, { data: allProjects }] = await Promise.all([
     supabase
       .from("project_members")
       .select("joined_at, projects(id, name)")
       .eq("user_id", userId)
       .order("joined_at", { ascending: true }),
     supabase.from("ideas").select("project_id").neq("status", "discarded"),
+    // Todo mundo vê todos os projetos, inclusive aqueles de que não participa (decisão de Ckely).
+    supabase.from("projects").select("id, name").order("created_at", { ascending: true }),
   ]);
   const counts = new Map<string, number>();
   for (const r of ideaRows ?? []) counts.set(r.project_id, (counts.get(r.project_id) ?? 0) + 1);
-  return (memberships ?? [])
-    .map((m) => m.projects as unknown as { id: string; name: string } | null)
-    .filter((p): p is { id: string; name: string } => !!p)
-    .map((p) => ({ id: p.id, name: p.name, ideas: counts.get(p.id) ?? 0 }));
+  const list = new Map<string, { id: string; name: string }>();
+  for (const m of memberships ?? []) {
+    const p = m.projects as unknown as { id: string; name: string } | null;
+    if (p) list.set(p.id, p);
+  }
+  for (const p of allProjects ?? []) if (!list.has(p.id)) list.set(p.id, p);
+  return [...list.values()].map((p) => ({ id: p.id, name: p.name, ideas: counts.get(p.id) ?? 0 }));
 });
 
 function strandOf(parts: { authorId: string; len: number }[], people: Record<string, Person>, aiColor: string, aiIds: Set<string>) {
@@ -69,6 +74,9 @@ function strandOf(parts: { authorId: string; len: number }[], people: Record<str
 export const getProjectContext = cache(async (projectId: string): Promise<ProjectContext> => {
   if (MOCK) return (await import("@/lib/mock")).mockContext(projectId);
   const { supabase, userId } = await requireUser();
+
+  // Quem abre um projeto de que não participa entra nele como colaborador.
+  await supabase.rpc("join_project", { p_project: projectId });
 
   const [{ data: project }, { data: members }, { data: ideas }, { data: contribs }, myProjects] = await Promise.all([
     supabase.from("projects").select("id, name, description").eq("id", projectId).maybeSingle(),

@@ -32,7 +32,7 @@ export default async function Home() {
             ))}
             {projects.length === 0 && (
               <li className="rounded-2xl border border-dashed border-linha p-5 text-tinta-suave">
-                Você ainda não participa de nenhum projeto. Crie o primeiro abaixo ou peça para ser incluído.
+                Ainda não há nenhum projeto. Crie o primeiro abaixo.
               </li>
             )}
           </ul>
