@@ -4,6 +4,7 @@ import { ChatIcon, ToolIcon, Logo } from "@/components/logo";
 import { signOut } from "@/app/login/actions";
 import { ThemeToggle } from "@/components/theme";
 import type { ProjectLink } from "@/lib/types";
+import { getIncomingTasks } from "@/lib/data";
 
 type Props = {
   projects: ProjectLink[];
@@ -11,18 +12,21 @@ type Props = {
   me: { name: string; initials: string; color: string; roleLabel?: string };
   pendingTotal?: number;
   isAdmin?: boolean;
+  active?: "atividades";
 };
 
 // Coluna escura do desktop: projetos, IA, fila de aprovação e quem está logado.
-export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin }: Props) {
+export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin, active }: Props) {
   return (
     <nav
-      aria-label="Projetos"
+      aria-label="Menu principal"
       className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col gap-7 overflow-y-auto bg-painel px-5 py-7 text-[#E6E5EE] lg:flex"
     >
       <Link href="/" aria-label="TravessIA, início" className="text-inherit no-underline">
         <Logo ink="#E6E5EE" accent="#F0B429" />
       </Link>
+
+      <ActivitiesLink on={active === "atividades"} />
 
       <div className="flex flex-col gap-1">
         <p className="mb-1.5 text-[13px] text-[#A9A7BD]">Seus projetos</p>
@@ -111,5 +115,37 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin }
         </form>
       </div>
     </nav>
+  );
+}
+
+export function PeopleIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="8" cy="8" r="3" />
+      <circle cx="17" cy="10" r="2.5" />
+      <path d="M3 19c.6-3 2.6-5 5-5s4.4 2 5 5M14 19c.4-2 1.6-3.5 3-3.5s2.6 1.5 3 3.5" />
+    </svg>
+  );
+}
+
+// Atividades fica no menu principal, acima dos projetos. O selo conta os pedidos que esperam você.
+async function ActivitiesLink({ on }: { on: boolean }) {
+  const incoming = await getIncomingTasks();
+  return (
+    <Link
+      href="/atividades"
+      aria-current={on ? "page" : undefined}
+      className={`-mt-2 flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 font-semibold no-underline ${
+        on ? "bg-[#2E2C45] text-white" : "text-[#D6D4E3] hover:bg-[#25233A] hover:text-white"
+      }`}
+    >
+      <PeopleIcon />
+      Atividades
+      {incoming > 0 && (
+        <span className="ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-full bg-[#93A8F6] px-1.5 text-xs text-[#14131E]" aria-label={`${incoming} pedido(s) para você`}>
+          {incoming}
+        </span>
+      )}
+    </Link>
   );
 }

@@ -103,3 +103,40 @@ export function mockTools(): import("@/lib/types").Tool[] {
     { id: "t4", name: "Painel de métricas", category: "Relatórios", description: "Ver quantos clientes chegam ao primeiro resultado na primeira semana.", link: "", status: "approved", origin: "human", authorId: "jp", createdAt: "2026-12-06T12:00:00Z" },
   ];
 }
+
+export function mockTasksBoard(): import("@/lib/types").TasksBoard {
+  const me = meP();
+  const people = Object.fromEntries(Object.values(P).map((p) => [p.id, { id: p.id, name: p.name, initials: p.initials, color: p.color }]));
+  const t = (id: string, projectId: string, title: string, ideaTitle: string | null, status: "todo" | "doing" | "done", ownerId: string, extra: Partial<import("@/lib/types").Task> = {}) => ({
+    id, projectId, title, ideaId: ideaTitle ? id + "-i" : null, ideaTitle, status, ownerId, authorId: ownerId, handoffTo: null, handoffNote: "", handoffAt: null, createdAt: "2026-12-05T12:00:00Z", ...extra,
+  });
+  return {
+    me: { id: me.id, name: me.name, initials: me.initials, color: me.color, isAdmin: role === "organizer" },
+    people,
+    projects: mockProjects().map(({ id, name }) => ({ id, name })),
+    ideas: [{ id: "tour", projectId: "demo", title: "Tour guiado no primeiro acesso" }, { id: "metas", projectId: "demo", title: "Primeira semana com metas pequenas" }],
+    moderated: role === "organizer" ? ["demo", "loja", "zap"] : [],
+    tasks: [
+      t("a1", "demo", "Definir as metas da primeira semana", "Metas pequenas", "todo", "ma"),
+      t("a2", "demo", "Revisar o roteiro do vídeo", "Vídeo de boas-vindas", "doing", "ma"),
+      t("a3", "demo", "Desenhar as telas do tour guiado", "Tour guiado", "doing", "dr"),
+      t("a4", "demo", "Escrever os textos do tour", "Tour guiado", "todo", "dr", { handoffTo: me.id, handoffNote: "Você já está no roteiro do vídeo, e os textos do tour falam a mesma língua.", handoffAt: "2026-12-10T12:00:00Z" }),
+      t("a5", "demo", "Montar o checklist compartilhado", "Checklist", "done", "jp"),
+      t("a6", "demo", "Avisar o gerente de conta no 3º dia", "Tour guiado", "todo", "jp"),
+      t("a7", "demo", "Gravar o vídeo de boas-vindas", "Vídeo de boas-vindas", "doing", "cm"),
+      t("a8", "demo", "Legendar o vídeo", "Vídeo de boas-vindas", "todo", me.id, { handoffTo: "cm", handoffNote: "Você conhece o roteiro.", handoffAt: "2026-12-11T12:00:00Z" }),
+      t("b1", "loja", "Pesquisar pontos para a loja", "Bairro com movimento", "doing", "jp"),
+      t("b2", "loja", "Fechar o orçamento da reforma", "Reforma enxuta", "todo", "ma"),
+      t("c1", "zap", "Montar as respostas prontas", "Respostas rápidas", "doing", "dr"),
+      t("c2", "zap", "Gravar o áudio de boas-vindas", null, "done", "cm"),
+    ],
+    history: [
+      { id: 6, actorId: me.id, action: "task_handoff_requested", projectId: "demo", after: { title: "Legendar o vídeo", to: "cm" }, createdAt: "2026-12-11T12:00:00Z" },
+      { id: 5, actorId: "dr", action: "task_handoff_requested", projectId: "demo", after: { title: "Escrever os textos do tour", to: me.id }, createdAt: "2026-12-10T12:00:00Z" },
+      { id: 4, actorId: "jp", action: "task_status", projectId: "demo", after: { title: "Montar o checklist compartilhado", from_status: "doing", to_status: "done" }, createdAt: "2026-12-07T12:00:00Z" },
+      { id: 3, actorId: "cm", action: "task_handoff_accepted", projectId: "demo", after: { title: "Gravar o vídeo de boas-vindas", from: "ma" }, createdAt: "2026-12-06T12:00:00Z" },
+      { id: 2, actorId: "ma", action: "task_reassigned", projectId: "demo", after: { title: "Avisar o gerente de conta no 3º dia", from: "ma", to: "jp" }, createdAt: "2026-12-06T10:00:00Z" },
+      { id: 1, actorId: "ma", action: "task_created", projectId: "loja", after: { title: "Fechar o orçamento da reforma" }, createdAt: "2026-12-04T12:00:00Z" },
+    ],
+  };
+}
