@@ -9,10 +9,11 @@ type Props = {
   activeProjectId?: string;
   me: { name: string; initials: string; color: string; roleLabel?: string };
   pendingTotal?: number;
+  isAdmin?: boolean;
 };
 
 // Coluna escura do desktop: projetos, IA, fila de aprovação e quem está logado.
-export function Sidebar({ projects, activeProjectId, me, pendingTotal }: Props) {
+export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin }: Props) {
   return (
     <nav
       aria-label="Projetos"
@@ -76,7 +77,18 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal }: Props) 
         </Link>
       )}
 
-      <div className="mt-auto flex items-center gap-2.5 text-sm">
+      <div className="mt-auto flex flex-col gap-1 text-sm">
+        {isAdmin && (
+          <Link href="/admin" className="rounded-[10px] px-3 py-2 text-[#D6D4E3] no-underline hover:bg-[#25233A] hover:text-white">
+            Administração
+          </Link>
+        )}
+        <Link href="/conta" className="rounded-[10px] px-3 py-2 text-[#D6D4E3] no-underline hover:bg-[#25233A] hover:text-white">
+          Minha conta
+        </Link>
+      </div>
+
+      <div className="flex items-center gap-2.5 text-sm">
         <Avatar initials={me.initials} color={me.color} />
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           <strong className="truncate">{me.name}</strong>

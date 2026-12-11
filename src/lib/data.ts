@@ -33,9 +33,9 @@ export async function requireUser() {
 export const getMe = cache(async () => {
   if (MOCK) return (await import("@/lib/mock")).mockMe();
   const { supabase, userId } = await requireUser();
-  const { data } = await supabase.from("profiles").select("display_name, color").eq("id", userId).single();
+  const { data } = await supabase.from("profiles").select("display_name, color, is_admin").eq("id", userId).single();
   const name = data?.display_name || "Você";
-  return { id: userId, name, initials: initials(name), color: data?.color ?? "#3B5BDB" };
+  return { id: userId, name, initials: initials(name), color: data?.color ?? "#3B5BDB", isAdmin: !!data?.is_admin };
 });
 
 export const getMyProjects = cache(async (): Promise<ProjectLink[]> => {

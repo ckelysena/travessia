@@ -11,9 +11,9 @@ export default async function Home() {
 
   return (
     <div className="flex min-h-dvh w-full">
-      <Sidebar projects={projects} me={me} />
+      <Sidebar projects={projects} me={me} isAdmin={me.isAdmin} />
       <div className="min-w-0 flex-1 pb-24 lg:pb-0">
-        <MobileTop me={me} />
+        <MobileTop me={me} isAdmin={me.isAdmin} />
         <main className="flex max-w-[760px] flex-col gap-6 px-5 pt-6 pb-10 lg:px-8 lg:pt-7">
           <div>
             <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Seus projetos</h1>

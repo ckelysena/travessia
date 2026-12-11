@@ -5,7 +5,7 @@ import { IdeaCard } from "@/components/idea-card";
 import { SparkIcon } from "@/components/logo";
 import { MobileTop } from "@/components/mobile-top";
 import { createInvite } from "@/app/actions";
-import { getProjectContext, MOCK, requireUser } from "@/lib/data";
+import { getMe, getProjectContext, MOCK, requireUser } from "@/lib/data";
 import { plural } from "@/lib/format";
 
 const FILTERS = [
@@ -34,7 +34,7 @@ async function getInviteUrl(projectId: string) {
 export default async function ProjectPage({ params, searchParams }: PageProps<"/p/[id]">) {
   const { id } = await params;
   const { filtro } = await searchParams;
-  const ctx = await getProjectContext(id);
+  const [ctx, account] = await Promise.all([getProjectContext(id), getMe()]);
   const isOrganizer = ctx.me.role === "organizer";
   const inviteUrl = isOrganizer ? await getInviteUrl(id) : null;
   const people = Object.values(ctx.people);
@@ -79,7 +79,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     <>
       {/* Celular */}
       <div className="flex flex-col gap-3.5 lg:hidden">
-        <MobileTop me={ctx.me} />
+        <MobileTop me={ctx.me} isAdmin={account.isAdmin} />
         <div className="flex flex-col gap-3.5 px-5">
           <div>
             <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em]">{ctx.project.name}</h1>

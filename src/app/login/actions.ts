@@ -49,6 +49,26 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
   return { ok: true, message: `Enviamos um link de acesso para ${email}. Abra seu e-mail para entrar.` };
 }
 
+export async function signInWithPassword(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  if (!email || !password) return { ok: false, message: "Preencha e-mail e senha." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    console.error("signInWithPassword falhou:", error.status, error.code, error.message);
+    if (error.code === "invalid_credentials") {
+      return {
+        ok: false,
+        message: "E-mail ou senha incorretos. Se você ainda não criou uma senha, entre pelo link e defina em Minha conta.",
+      };
+    }
+    return { ok: false, message: `Não foi possível entrar agora. (detalhe: ${error.code ?? error.status}: ${error.message})` };
+  }
+  redirect(safeNext(formData.get("next")));
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

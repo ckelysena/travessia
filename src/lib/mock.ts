@@ -10,7 +10,7 @@ const P: Record<string, Person> = {
 const role = process.env.TRAVESSIA_MOCK_ROLE === "member" ? "member" : "organizer";
 const meP = () => (role === "organizer" ? P.ma : P.jp);
 
-export const mockMe = () => ({ id: meP().id, name: meP().name, initials: meP().initials, color: meP().color });
+export const mockMe = () => ({ id: meP().id, name: meP().name, initials: meP().initials, color: meP().color, isAdmin: role === "organizer" });
 export const mockProjects = () => [
   { id: "demo", name: "Onboarding de clientes", ideas: 4 },
   { id: "loja", name: "Loja física 2027", ideas: 9 },
@@ -78,6 +78,19 @@ export function mockQueue(): { pendingIdeas: PendingIdea[]; pendingContribs: Pen
     pendingContribs: [
       { id: "p1", ideaId: "tour", ideaTitle: "Tour guiado no primeiro acesso", authorId: "jp", origin: "human", createdAt: "2026-12-10T12:00:00Z", body: "E se o tour mostrar o nome do gerente de conta no último passo, com um botão para falar com ele?" },
       { id: "p2", ideaId: "metas", ideaTitle: "Primeira semana com metas pequenas", authorId: "dr", origin: "human", createdAt: "2026-12-10T15:00:00Z", body: "Três metas no máximo, e a primeira tem que ser possível no mesmo dia." },
+    ],
+  };
+}
+
+export function mockAdmin() {
+  const m = (projectId: string, projectName: string, r: "organizer" | "member") => ({ projectId, projectName, role: r });
+  return {
+    projects: [{ id: "demo", name: "Onboarding de clientes" }, { id: "loja", name: "Loja física 2027" }],
+    users: [
+      { ...P.ma, email: "marina@exemplo.com", isAdmin: true, banned: false, lastSignIn: "2026-12-11T02:00:00Z", memberships: [m("demo", "Onboarding de clientes", "organizer"), m("loja", "Loja física 2027", "organizer")] },
+      { ...P.cm, email: "caio@exemplo.com", isAdmin: false, banned: false, lastSignIn: null, memberships: [m("demo", "Onboarding de clientes", "member")] },
+      { ...P.dr, email: "diego@exemplo.com", isAdmin: false, banned: false, lastSignIn: "2026-12-09T12:00:00Z", memberships: [m("demo", "Onboarding de clientes", "member")] },
+      { ...P.jp, email: "julia@exemplo.com", isAdmin: false, banned: false, lastSignIn: "2026-12-10T12:00:00Z", memberships: [m("demo", "Onboarding de clientes", "member"), m("loja", "Loja física 2027", "member")] },
     ],
   };
 }
