@@ -98,3 +98,26 @@ export async function moveIdea(projectId: string, ideaId: string, formData: Form
   refresh(target);
   redirect(`/p/${target}/i/${ideaId}`);
 }
+
+export type SuggestionState = { ok: boolean; message: string } | null;
+
+// Leva uma proposta da conversa com a IA para a fila de aprovação.
+// Entra sempre como pendente e com origem "IA" (o banco garante).
+export async function sendAiSuggestion(projectId: string, _prev: SuggestionState, formData: FormData): Promise<SuggestionState> {
+  const { supabase } = await requireUser();
+  const target = String(formData.get("target") ?? "");
+  const text = String(formData.get("text") ?? "").trim();
+  const title = String(formData.get("title") ?? "").trim();
+  if (!text) return { ok: false, message: "Escreva o texto da sugestão." };
+
+  if (target === "nova") {
+    if (!title) return { ok: false, message: "Dê um título para a ideia nova." };
+    const { error } = await supabase.from("ideas").insert({ project_id: projectId, title, body: text, origin: "ai" });
+    if (error) return { ok: false, message: "Não foi possível enviar a sugestão." };
+  } else {
+    const { error } = await supabase.from("contributions").insert({ idea_id: target, body: text, origin: "ai", kind: "suggestion" });
+    if (error) return { ok: false, message: "Não foi possível enviar a sugestão." };
+  }
+  refresh(projectId);
+  return { ok: true, message: "Na fila de aprovação. Enviada por você, com a conversa como origem." };
+}
