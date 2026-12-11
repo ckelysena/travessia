@@ -21,7 +21,16 @@ export async function createProject(formData: FormData) {
     // assume e quem criou fica como colaborador.
     const admin = createAdminClient();
     const { data: color } = await admin.rpc("next_member_color", { p_project: data.id });
-    await admin.from("project_members").insert({ project_id: data.id, user_id: organizerId, role: "organizer", color: color ?? "#3B5BDB" });
+    // Todo mundo já entra no projeto como colaborador; aqui a pessoa escolhida vira organizadora.
+    const { data: already } = await admin
+      .from("project_members")
+      .update({ role: "organizer" })
+      .eq("project_id", data.id)
+      .eq("user_id", organizerId)
+      .select("user_id");
+    if (!already?.length) {
+      await admin.from("project_members").insert({ project_id: data.id, user_id: organizerId, role: "organizer", color: color ?? "#3B5BDB" });
+    }
     await admin.from("project_members").update({ role: "member" }).eq("project_id", data.id).eq("user_id", me.id);
   }
   revalidatePath("/", "layout");

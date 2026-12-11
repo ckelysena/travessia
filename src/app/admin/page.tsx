@@ -5,7 +5,7 @@ import { MobileTop } from "@/components/mobile-top";
 import { getAdminData, requireAdmin } from "@/lib/admin";
 import { getMyProjects } from "@/lib/data";
 import { shortDate } from "@/lib/format";
-import { addToProject, removeFromProject, setAdmin, setProjectRole, unbanUser } from "./actions";
+import { addToProject, setAdmin, setProjectRole, unbanUser } from "./actions";
 import { CreateUserForm, DeleteUserForm, ResetPasswordForm } from "./forms";
 
 const ROLE = { organizer: "Organizador", member: "Colaborador" } as const;
@@ -25,11 +25,11 @@ export default async function AdminPage() {
           <div>
             <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Administração</h1>
             <p className="mt-1.5 text-tinta-suave">
-              Cadastre pessoas, defina quem organiza e quem colabora em cada projeto (pode haver mais de um organizador), redefina senhas e inclua ou exclua usuários.
+              Cadastre pessoas, defina quem organiza cada projeto (pode haver mais de um organizador), redefina senhas e inclua ou exclua usuários. Todo mundo tem acesso a todos os projetos; quem não organiza entra como colaborador.
             </p>
           </div>
 
-          <CreateUserForm projects={projects} />
+          <CreateUserForm />
 
           <section aria-label="Usuários" className="flex flex-col gap-3">
             <h2 className="m-0 text-xl font-bold">Usuários ({users.length})</h2>
@@ -62,12 +62,8 @@ export default async function AdminPage() {
                           </select>
                           <button className={`${small} border-[1.5px] border-tinta`}>Salvar</button>
                         </form>
-                        {m.role === "organizer" && m.organizers <= 1 ? (
+                        {m.role === "organizer" && m.organizers <= 1 && (
                           <span className="text-xs text-tinta-suave">Único organizador: defina outro antes de tirar</span>
-                        ) : (
-                          <form action={removeFromProject.bind(null, m.projectId, u.id)}>
-                            <button className={`${small} text-erro hover:bg-erro-fundo`}>Remover do projeto</button>
-                          </form>
                         )}
                       </li>
                     ))}

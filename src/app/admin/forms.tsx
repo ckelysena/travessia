@@ -14,7 +14,7 @@ function Feedback({ state }: { state: AdminState }) {
   );
 }
 
-export function CreateUserForm({ projects }: { projects: { id: string; name: string }[] }) {
+export function CreateUserForm() {
   const [state, action, pending] = useActionState<AdminState, FormData>(createUser, null);
   return (
     <form action={action} className="flex flex-col gap-3.5 rounded-[18px] bg-cartao p-5">
@@ -31,23 +31,7 @@ export function CreateUserForm({ projects }: { projects: { id: string; name: str
         <label className="flex flex-col gap-1.5 text-sm font-semibold sm:col-span-2">
           Senha provisória (mínimo 8 caracteres)
           <input name="password" type="text" required minLength={8} autoComplete="off" className={input} />
-          <span className="text-xs font-normal text-tinta-suave">No primeiro acesso, o app pede que a pessoa crie a própria senha.</span>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Projeto (opcional)
-          <select name="projectId" defaultValue="" className={input}>
-            <option value="">Nenhum por enquanto</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Papel no projeto
-          <select name="role" defaultValue="member" className={input}>
-            <option value="member">Colaborador</option>
-            <option value="organizer">Organizador</option>
-          </select>
+          <span className="text-xs font-normal text-tinta-suave">No primeiro acesso, o app pede que a pessoa crie a própria senha. Ela entra em todos os projetos como colaboradora.</span>
         </label>
       </div>
       <Feedback state={state} />
