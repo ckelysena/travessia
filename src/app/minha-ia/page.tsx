@@ -9,11 +9,11 @@ import { removeAiKey } from "./actions";
 import { AiKeyForm } from "./ai-key-form";
 
 const CARE = [
-  ["É opcional.", "Tudo no Travessia funciona sem IA. Conecte só se quiser conversar sobre as ideias."],
+  ["É opcional.", "Tudo no TravessIA funciona sem IA. Conecte só se quiser conversar sobre as ideias."],
   ["Grátis tem limites.", "Gemini, Groq e OpenRouter têm plano grátis, mas com um número máximo de perguntas por minuto e por dia. Quando acabar, é só esperar."],
   ["Grátis pode custar privacidade.", "Nos planos grátis, o serviço pode guardar e usar o que você envia para treinar ou melhorar os modelos. Use um plano pago se o projeto tiver informação sigilosa."],
-  ["Nos pagos, você paga pelo uso.", "Claude e ChatGPT cobram cada pergunta na sua conta do serviço, não no Travessia. Defina um limite de gasto mensal lá antes de começar."],
-  ["Crie uma chave só para o Travessia.", "Assim, se algo parecer estranho, você apaga essa chave no site do serviço sem afetar outros usos."],
+  ["Nos pagos, você paga pelo uso.", "Claude e ChatGPT cobram cada pergunta na sua conta do serviço, não no TravessIA. Defina um limite de gasto mensal lá antes de começar."],
+  ["Crie uma chave só para o TravessIA.", "Assim, se algo parecer estranho, você apaga essa chave no site do serviço sem afetar outros usos."],
   ["Nunca compartilhe a chave.", "Não envie por e-mail, WhatsApp ou chat, nem para alguém da equipe. Quem tem a chave gasta o seu crédito."],
   ["As ideias vão para o serviço escolhido.", "Quando você conversa, as ideias e contribuições do projeto são enviadas à empresa da IA escolhida para gerar a resposta. Não use se o projeto tiver informação que não pode sair da empresa."],
   ["Se suspeitar de algo, apague a chave.", "Apague no site do serviço e clique em “Remover minha chave” aqui. Depois é só criar outra."],
@@ -34,7 +34,7 @@ export default async function MyAiPage() {
             <div>
               <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Minha IA</h1>
               <p className="mt-1.5 text-tinta-suave">
-                Use a sua própria conta de IA, grátis ou paga. O Travessia envia as ideias do projeto junto com cada pergunta.
+                Use a sua própria conta de IA, grátis ou paga. O TravessIA envia as ideias do projeto junto com cada pergunta.
               </p>
             </div>
 

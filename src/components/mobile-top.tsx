@@ -8,7 +8,7 @@ import { ThemeToggle } from "@/components/theme";
 export function MobileTop({ me, isAdmin }: { me: { name: string; initials: string; color: string }; isAdmin?: boolean }) {
   return (
     <div className="flex items-center justify-between px-5 pt-5 lg:hidden">
-      <Link href="/" aria-label="Travessia, início" className="no-underline">
+      <Link href="/" aria-label="TravessIA, início" className="no-underline">
         <Logo size={24} textSize={21} />
       </Link>
       <div className="flex items-center gap-3 text-xs">

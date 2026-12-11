@@ -66,7 +66,7 @@ export function DeleteUserForm({ userId, name }: { userId: string; name: string 
       <form action={action} className="mt-2 flex flex-col gap-2 rounded-xl bg-erro-fundo p-3">
         <input type="hidden" name="userId" value={userId} />
         <p className="m-0 text-erro">
-          {name} perde o acesso ao Travessia. Se já escreveu ideias ou contribuições, o nome continua no histórico.
+          {name} perde o acesso ao TravessIA. Se já escreveu ideias ou contribuições, o nome continua no histórico.
         </p>
         <Feedback state={state} />
         <button disabled={pending} className="min-h-10 self-start rounded-[10px] bg-erro-forte px-4 font-semibold text-white disabled:opacity-60">

@@ -1,4 +1,4 @@
-# Travessia
+# TravessIA
 
 App de ideação em equipe: registre ideias, receba contribuições de outras pessoas e use uma IA (com a sua própria chave) para pensar junto. Só a organizadora aprova, edita ou descarta. A IA nunca adiciona nada sozinha.
 

@@ -74,7 +74,7 @@ export async function buildProjectContext(supabase: SupabaseClient, projectId: s
 
 export function systemPrompt(context: string) {
   return [
-    "Você é a IA de apoio do Travessia, um app de ideação em equipe. Responda sempre em português do Brasil, de forma clara e direta.",
+    "Você é a IA de apoio do TravessIA, um app de ideação em equipe. Responda sempre em português do Brasil, de forma clara e direta.",
     "Você ajuda a pessoa a pensar sobre as ideias do projeto abaixo: encontrar lacunas, comparar ideias, propor caminhos e ideias novas.",
     "Você NÃO adiciona nada ao projeto. Se propuser algo concreto, escreva a proposta num parágrafo próprio, curto e autocontido: a pessoa pode enviá-la para a aprovação da organizadora com um botão do app.",
     "Cite as pessoas pelo nome quando se basear no que elas escreveram. Não invente fatos sobre o projeto.",
