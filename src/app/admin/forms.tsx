@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { createUser, deleteUser, type AdminState } from "./actions";
+import { createUser, deleteUser, resetPassword, type AdminState } from "./actions";
 
 const input = "h-11 rounded-xl border-[1.5px] border-[#C9C8D6] bg-cartao px-3 font-normal";
 
@@ -29,9 +29,9 @@ export function CreateUserForm({ projects }: { projects: { id: string; name: str
           <input name="email" type="email" required className={input} />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-semibold sm:col-span-2">
-          Senha provisória (opcional, mínimo 8 caracteres)
-          <input name="password" type="text" minLength={8} autoComplete="off" className={input} />
-          <span className="text-xs font-normal text-tinta-suave">Sem senha, a pessoa entra pelo “Link por e-mail” na tela de login.</span>
+          Senha provisória (mínimo 8 caracteres)
+          <input name="password" type="text" required minLength={8} autoComplete="off" className={input} />
+          <span className="text-xs font-normal text-tinta-suave">No primeiro acesso, o app pede que a pessoa crie a própria senha.</span>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Projeto (opcional)
@@ -71,6 +71,27 @@ export function DeleteUserForm({ userId, name }: { userId: string; name: string 
         <Feedback state={state} />
         <button disabled={pending} className="min-h-10 self-start rounded-[10px] bg-red-700 px-4 font-semibold text-white disabled:opacity-60">
           Confirmar exclusão
+        </button>
+      </form>
+    </details>
+  );
+}
+
+export function ResetPasswordForm({ userId, name }: { userId: string; name: string }) {
+  const [state, action, pending] = useActionState<AdminState, FormData>(resetPassword, null);
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer font-semibold text-[#2B44A8]">Redefinir senha</summary>
+      <form action={action} className="mt-2 flex flex-col gap-2 rounded-xl bg-fundo p-3">
+        <input type="hidden" name="userId" value={userId} />
+        <label className="flex flex-col gap-1.5 font-semibold">
+          Nova senha provisória para {name} (mínimo 8 caracteres)
+          <input name="password" type="text" required minLength={8} autoComplete="off" className={input} />
+        </label>
+        <p className="m-0 text-tinta-suave">No próximo acesso, o app pede que a pessoa crie a própria senha.</p>
+        <Feedback state={state} />
+        <button disabled={pending} className="min-h-10 self-start rounded-[10px] bg-tinta px-4 font-semibold text-white disabled:opacity-60">
+          {pending ? "Salvando…" : "Definir senha provisória"}
         </button>
       </form>
     </details>

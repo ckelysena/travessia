@@ -83,7 +83,7 @@ export function mockQueue(): { pendingIdeas: PendingIdea[]; pendingContribs: Pen
 }
 
 export function mockAdmin() {
-  const m = (projectId: string, projectName: string, r: "organizer" | "member") => ({ projectId, projectName, role: r });
+  const m = (projectId: string, projectName: string, r: "organizer" | "member") => ({ projectId, projectName, role: r, organizers: 1 });
   return {
     projects: [{ id: "demo", name: "Onboarding de clientes" }, { id: "loja", name: "Loja física 2027" }],
     users: [

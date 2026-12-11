@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <p className="mb-6 text-tinta-suave">Registre ideias e construa com outras pessoas, com a autoria de cada uma.</p>
         {erro && (
           <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            O link expirou ou já foi usado. Peça um novo abaixo.
+            Não foi possível entrar por esse link. Entre com seu e-mail e senha.
           </p>
         )}
         <LoginForm next={nextPath} />

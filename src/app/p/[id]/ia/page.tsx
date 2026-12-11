@@ -1,3 +1,4 @@
+import { organizerOf } from "@/lib/format";
 import Link from "next/link";
 import type { UIMessage } from "ai";
 import { AiInvite } from "@/components/ai-invite";
@@ -11,7 +12,7 @@ export default async function ProjectChatPage({ params }: PageProps<"/p/[id]/ia"
   const { id } = await params;
   const [ctx, me] = await Promise.all([getProjectContext(id), getMe()]);
   const status = await getAiStatus(me.id);
-  const organizer = Object.values(ctx.people).find((p) => p.role === "organizer");
+  const organizer = organizerOf(Object.values(ctx.people));
   const contributions = ctx.ideas.reduce((n, i) => n + i.contributions, 0);
 
   let history: UIMessage[] = [];

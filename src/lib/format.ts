@@ -36,3 +36,15 @@ export const ACTION_LABEL: Record<string, [string, string]> = {
 };
 
 export const AI_COLOR = "#B07A00";
+
+// Um projeto pode ter mais de uma pessoa organizando: "Malu", "Malu ou Ckely", "Ana, Bia ou Caio".
+export function organizerNames(names: string[]): string | undefined {
+  if (names.length === 0) return undefined;
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(", ")} ou ${names[names.length - 1]}`;
+}
+
+export function organizerOf<T extends { name: string; role: string }>(people: T[]): { name: string } | undefined {
+  const name = organizerNames(people.filter((p) => p.role === "organizer").map((p) => p.name));
+  return name ? { name } : undefined;
+}

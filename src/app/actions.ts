@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, type ItemStatus } from "@/lib/data";
+import { getMe, requireUser, type ItemStatus } from "@/lib/data";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const refresh = (projectId: string) => revalidatePath(`/p/${projectId}`, "layout");
 
@@ -11,8 +12,18 @@ export async function createProject(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   if (!name) return;
+  const me = await getMe();
   const { data, error } = await supabase.from("projects").insert({ name, description }).select("id").single();
   if (error) throw new Error("Não foi possível criar o projeto.");
+  const organizerId = String(formData.get("organizerId") ?? "");
+  if (organizerId && organizerId !== me.id) {
+    // Quem cria entra como organizadora pelo gatilho; aqui a pessoa escolhida
+    // assume e quem criou fica como colaborador.
+    const admin = createAdminClient();
+    const { data: color } = await admin.rpc("next_member_color", { p_project: data.id });
+    await admin.from("project_members").insert({ project_id: data.id, user_id: organizerId, role: "organizer", color: color ?? "#3B5BDB" });
+    await admin.from("project_members").update({ role: "member" }).eq("project_id", data.id).eq("user_id", me.id);
+  }
   revalidatePath("/", "layout");
   redirect(`/p/${data.id}`);
 }

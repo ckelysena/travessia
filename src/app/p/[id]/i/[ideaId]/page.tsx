@@ -1,3 +1,4 @@
+import { organizerOf } from "@/lib/format";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { AiRail } from "@/components/ai-rail";
@@ -11,7 +12,7 @@ export default async function IdeaPage({ params }: PageProps<"/p/[id]/i/[ideaId]
   const people = ctx.people;
   const isOrganizer = ctx.me.role === "organizer" || account.isAdmin;
   const moveTargets = isOrganizer ? await getMoveTargets(id) : [];
-  const organizer = Object.values(people).find((p) => p.role === "organizer");
+  const organizer = organizerOf(Object.values(people));
   const author = people[idea.authorId];
   const humanPending = idea.pending.filter((c) => c.origin === "human");
   const aiPending = idea.pending.filter((c) => c.origin === "ai");

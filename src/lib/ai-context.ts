@@ -1,4 +1,5 @@
 import "server-only";
+import { organizerNames } from "@/lib/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const MAX_CHARS = 60_000;
@@ -28,12 +29,12 @@ export async function buildProjectContext(supabase: SupabaseClient, projectId: s
     (members ?? []).map((m) => [m.user_id, (m.profiles as unknown as { display_name: string } | null)?.display_name || "Alguém"]),
   );
   const who = (id: string, origin: string) => (origin === "ai" ? "IA" : names.get(id) ?? "Alguém");
-  const organizer = (members ?? []).find((m) => m.role === "organizer");
+  const organizer = organizerNames((members ?? []).filter((m) => m.role === "organizer").map((m) => names.get(m.user_id) ?? "Alguém"));
 
   const lines: string[] = [
     `# Projeto: ${project.name}`,
     project.description ? `Objetivo: ${project.description}` : "",
-    `Organizadora: ${organizer ? names.get(organizer.user_id) : "não definida"}`,
+    `Quem organiza: ${organizer ?? "não definido"}`,
     "",
   ];
   for (const [i, idea] of (ideas ?? []).entries()) {
@@ -53,7 +54,7 @@ export async function buildProjectContext(supabase: SupabaseClient, projectId: s
     projectName: project.name,
     ideas: (ideas ?? []).map((i) => ({ id: i.id, title: i.title })),
     stats: { ideas: ideas?.length ?? 0, contributions: contribs?.length ?? 0, people: members?.length ?? 0 },
-    organizerName: organizer ? names.get(organizer.user_id) ?? "a organizadora" : "a organizadora",
+    organizerName: organizer ?? "quem organiza",
   };
 }
 

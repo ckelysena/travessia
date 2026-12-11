@@ -13,19 +13,10 @@ function done() {
   revalidatePath("/", "layout");
 }
 
-// Coloca a pessoa no projeto. Se for organizadora, a anterior vira colaboradora
-// (cada projeto tem uma única organizadora).
+// Coloca a pessoa no projeto com o papel escolhido. Um projeto pode ter
+// mais de uma pessoa organizando.
 async function putInProject(projectId: string, userId: string, role: Role) {
   const admin = createAdminClient();
-  if (role === "organizer") {
-    const { error } = await admin
-      .from("project_members")
-      .update({ role: "member" })
-      .eq("project_id", projectId)
-      .eq("role", "organizer")
-      .neq("user_id", userId);
-    if (error) throw error;
-  }
   const { data: existing } = await admin
     .from("project_members")
     .select("user_id")
@@ -54,16 +45,16 @@ export async function createUser(_prev: AdminState, formData: FormData): Promise
   const role = asRole(formData.get("role"));
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: "Digite um e-mail válido." };
-  if (password && password.length < 8) return { ok: false, message: "A senha provisória precisa ter pelo menos 8 caracteres." };
+  if (password.length < 8) return { ok: false, message: "A senha provisória precisa ter pelo menos 8 caracteres." };
 
   let userId: string | undefined;
   const { data, error } = await admin.auth.admin.createUser({
     email,
     email_confirm: true,
-    password: password || undefined,
+    password,
     user_metadata: name ? { name } : undefined,
     // Senha provisória: o app obriga a trocar no primeiro acesso.
-    app_metadata: password ? { must_change_password: true } : undefined,
+    app_metadata: { must_change_password: true },
   });
   if (error) {
     if (error.code !== "email_exists") {
@@ -83,9 +74,11 @@ export async function createUser(_prev: AdminState, formData: FormData): Promise
     return { ok: false, message: "A pessoa foi cadastrada, mas não consegui colocá-la no projeto." };
   }
   done();
-  const how = password
-    ? "Envie a ela o endereço do app, o e-mail e a senha provisória. Ela pode trocar a senha em Minha conta."
-    : "Peça para ela entrar pelo endereço do app usando “Link por e-mail”.";
+  if (error) {
+    // Já existia: a senha digitada passa a valer como provisória.
+    await admin.auth.admin.updateUserById(userId, { password, app_metadata: { must_change_password: true } });
+  }
+  const how = "Envie a ela o endereço do app, o e-mail e a senha provisória. No primeiro acesso o app pede que ela crie a própria senha.";
   return { ok: true, message: `${name || email} ${error ? "já tinha cadastro e foi atualizada" : "foi cadastrada"}. ${how}` };
 }
 
@@ -97,25 +90,57 @@ export async function addToProject(userId: string, formData: FormData) {
   done();
 }
 
+// Quantas pessoas organizam o projeto além desta.
+async function otherOrganizers(projectId: string, userId: string) {
+  const admin = createAdminClient();
+  const { count } = await admin
+    .from("project_members")
+    .select("user_id", { count: "exact", head: true })
+    .eq("project_id", projectId)
+    .eq("role", "organizer")
+    .neq("user_id", userId);
+  return count ?? 0;
+}
+
+async function isOrganizerOf(projectId: string, userId: string) {
+  const admin = createAdminClient();
+  const { data } = await admin.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle();
+  return data?.role === "organizer";
+}
+
 export async function setProjectRole(projectId: string, userId: string, formData: FormData) {
   await requireAdmin();
   const role = asRole(formData.get("role"));
-  if (role === "member") {
-    // Não deixa o projeto sem organizadora.
-    const admin = createAdminClient();
-    const { data } = await admin.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).single();
-    if (data?.role === "organizer") return;
-  }
+  // Não deixa o projeto sem ninguém organizando.
+  if (role === "member" && (await isOrganizerOf(projectId, userId)) && (await otherOrganizers(projectId, userId)) === 0) return;
   await putInProject(projectId, userId, role);
   done();
 }
 
 export async function removeFromProject(projectId: string, userId: string) {
   await requireAdmin();
+  if ((await isOrganizerOf(projectId, userId)) && (await otherOrganizers(projectId, userId)) === 0) return;
   const admin = createAdminClient();
-  // A organizadora só sai depois que outra pessoa assumir o projeto.
-  await admin.from("project_members").delete().eq("project_id", projectId).eq("user_id", userId).neq("role", "organizer");
+  await admin.from("project_members").delete().eq("project_id", projectId).eq("user_id", userId);
   done();
+}
+
+export async function resetPassword(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  await requireAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  const password = String(formData.get("password") ?? "");
+  if (!userId) return { ok: false, message: "Usuário não encontrado." };
+  if (password.length < 8) return { ok: false, message: "A senha provisória precisa ter pelo menos 8 caracteres." };
+  const admin = createAdminClient();
+  const { error } = await admin.auth.admin.updateUserById(userId, {
+    password,
+    app_metadata: { must_change_password: true },
+  });
+  if (error) return { ok: false, message: `Não foi possível redefinir. (detalhe: ${error.message})` };
+  return {
+    ok: true,
+    message: "Senha provisória definida. Envie a senha para a pessoa; no próximo acesso o app pede que ela crie a própria senha.",
+  };
 }
 
 export async function setAdmin(userId: string, value: boolean) {
@@ -133,8 +158,10 @@ export async function deleteUser(_prev: AdminState, formData: FormData): Promise
   const admin = createAdminClient();
 
   const { data: org } = await admin.from("project_members").select("project_id").eq("user_id", userId).eq("role", "organizer");
-  if (org && org.length > 0) {
-    return { ok: false, message: "Essa pessoa organiza um projeto. Passe a organização para outra pessoa antes de excluir." };
+  for (const o of org ?? []) {
+    if ((await otherOrganizers(o.project_id, userId)) === 0) {
+      return { ok: false, message: "Essa pessoa é a única que organiza um projeto. Defina outra pessoa como organizadora antes de excluir." };
+    }
   }
 
   const { error } = await admin.auth.admin.deleteUser(userId);

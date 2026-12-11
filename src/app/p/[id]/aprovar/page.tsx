@@ -1,3 +1,4 @@
+import { organizerOf } from "@/lib/format";
 import Link from "next/link";
 import { setContributionStatus, setIdeaStatus } from "@/app/actions";
 import { getApprovalQueue, getMe, getProjectContext } from "@/lib/data";
@@ -14,7 +15,7 @@ export default async function ApprovalPage({ params, searchParams }: PageProps<"
   const { aba } = await searchParams;
   const [ctx, queue] = await Promise.all([getProjectContext(id), getApprovalQueue(id)]);
   const isOrganizer = ctx.me.role === "organizer" || (await getMe()).isAdmin;
-  const organizer = Object.values(ctx.people).find((p) => p.role === "organizer");
+  const organizer = organizerOf(Object.values(ctx.people));
   const name = (uid: string) => ctx.people[uid]?.name ?? "Alguém";
 
   const lists = {

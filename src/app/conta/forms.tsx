@@ -34,7 +34,7 @@ export function PasswordForm() {
   return (
     <form action={action} className="flex flex-col gap-3 rounded-[18px] bg-cartao p-5">
       <h2 className="m-0 text-xl font-bold">Senha</h2>
-      <p className="m-0 text-sm text-tinta-suave">Crie ou troque sua senha para entrar sem precisar do link por e-mail.</p>
+      <p className="m-0 text-sm text-tinta-suave">Troque sua senha quando quiser. Use pelo menos 8 caracteres.</p>
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
         Nova senha (mínimo 8 caracteres)
         <input name="password" type="password" required minLength={8} autoComplete="new-password" className={input} />

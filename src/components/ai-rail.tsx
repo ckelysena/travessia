@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SparkIcon } from "@/components/logo";
 import { setContributionStatus } from "@/app/actions";
-import type { PendingContribution, Person } from "@/lib/types";
+import type { PendingContribution } from "@/lib/types";
 
 // Coluna âmbar: sugestões da IA. A IA é opcional e nunca adiciona nada sozinha.
 export function AiRail({
@@ -14,7 +14,7 @@ export function AiRail({
   projectId: string;
   suggestions: PendingContribution[];
   isOrganizer: boolean;
-  organizer?: Person;
+  organizer?: { name: string };
   className?: string;
 }) {
   return (

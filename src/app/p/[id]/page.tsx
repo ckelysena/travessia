@@ -1,3 +1,4 @@
+import { organizerOf } from "@/lib/format";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Avatar } from "@/components/avatar";
@@ -38,7 +39,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const isOrganizer = ctx.me.role === "organizer" || account.isAdmin;
   const inviteUrl = isOrganizer ? await getInviteUrl(id) : null;
   const people = Object.values(ctx.people);
-  const organizer = people.find((p) => p.role === "organizer");
+  const organizer = organizerOf(people);
   const pendingTotal = ctx.pendingIdeas + ctx.pendingContributions;
 
   const filter = FILTERS.some((f) => f.key === filtro) ? (filtro as string) : "todas";
@@ -56,7 +57,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             <Avatar initials={p.initials} color={p.color} size={30} />
             <span>
               <strong className="font-semibold">{p.name}</strong>
-              {p.role === "organizer" && <span className="text-tinta-suave"> · organizadora</span>}
+              {p.role === "organizer" && <span className="text-tinta-suave"> · organiza</span>}
             </span>
           </li>
         ))}

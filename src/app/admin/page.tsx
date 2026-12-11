@@ -6,7 +6,7 @@ import { getAdminData, requireAdmin } from "@/lib/admin";
 import { getMyProjects } from "@/lib/data";
 import { shortDate } from "@/lib/format";
 import { addToProject, removeFromProject, setAdmin, setProjectRole, unbanUser } from "./actions";
-import { CreateUserForm, DeleteUserForm } from "./forms";
+import { CreateUserForm, DeleteUserForm, ResetPasswordForm } from "./forms";
 
 const ROLE = { organizer: "Organizador", member: "Colaborador" } as const;
 
@@ -25,7 +25,7 @@ export default async function AdminPage() {
           <div>
             <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Administração</h1>
             <p className="mt-1.5 text-tinta-suave">
-              Cadastre pessoas, defina quem organiza e quem colabora em cada projeto, e inclua ou exclua usuários.
+              Cadastre pessoas, defina quem organiza e quem colabora em cada projeto (pode haver mais de um organizador), redefina senhas e inclua ou exclua usuários.
             </p>
           </div>
 
@@ -54,7 +54,7 @@ export default async function AdminPage() {
                     {u.memberships.map((m) => (
                       <li key={m.projectId} className="flex flex-wrap items-center gap-2 rounded-xl bg-fundo px-3 py-2">
                         <span className="min-w-0 flex-1 text-sm font-semibold">{m.projectName}</span>
-                        <form action={setProjectRole.bind(null, m.projectId, u.id)} className="flex items-center gap-1.5">
+                        <form key={m.role} action={setProjectRole.bind(null, m.projectId, u.id)} className="flex items-center gap-1.5">
                           <label className="sr-only" htmlFor={`r-${u.id}-${m.projectId}`}>Papel em {m.projectName}</label>
                           <select id={`r-${u.id}-${m.projectId}`} name="role" defaultValue={m.role} className={select}>
                             <option value="member">{ROLE.member}</option>
@@ -62,8 +62,8 @@ export default async function AdminPage() {
                           </select>
                           <button className={`${small} border-[1.5px] border-tinta`}>Salvar</button>
                         </form>
-                        {m.role === "organizer" ? (
-                          <span className="text-xs text-tinta-suave">Para tirar, defina outro organizador</span>
+                        {m.role === "organizer" && m.organizers <= 1 ? (
+                          <span className="text-xs text-tinta-suave">Único organizador: defina outro antes de tirar</span>
                         ) : (
                           <form action={removeFromProject.bind(null, m.projectId, u.id)}>
                             <button className={`${small} text-red-700 hover:bg-red-50`}>Remover do projeto</button>
@@ -104,7 +104,12 @@ export default async function AdminPage() {
                       </form>
                     )}
                   </div>
-                  {u.id !== me.id && !u.banned && <DeleteUserForm userId={u.id} name={u.name} />}
+                  {!u.banned && (
+                    <div className="flex flex-col gap-2">
+                      <ResetPasswordForm userId={u.id} name={u.name} />
+                      {u.id !== me.id && <DeleteUserForm userId={u.id} name={u.name} />}
+                    </div>
+                  )}
                 </article>
               );
             })}

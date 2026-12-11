@@ -19,7 +19,7 @@ export type AdminUser = {
   isAdmin: boolean;
   banned: boolean;
   lastSignIn: string | null;
-  memberships: { projectId: string; projectName: string; role: "organizer" | "member" }[];
+  memberships: { projectId: string; projectName: string; role: "organizer" | "member"; organizers: number }[];
 };
 
 export type AdminData = { users: AdminUser[]; projects: { id: string; name: string }[] };
@@ -35,6 +35,8 @@ export async function getAdminData(): Promise<AdminData> {
     admin.from("projects").select("id, name").order("name"),
   ]);
   if (error) throw new Error("Não foi possível listar os usuários. Confira a SUPABASE_SECRET_KEY na Vercel.");
+  const orgCount = new Map<string, number>();
+  for (const m of members ?? []) if (m.role === "organizer") orgCount.set(m.project_id, (orgCount.get(m.project_id) ?? 0) + 1);
   const prof = new Map((profiles ?? []).map((p) => [p.id, p]));
   const users: AdminUser[] = (list?.users ?? []).map((u) => {
     const p = prof.get(u.id);
@@ -54,6 +56,7 @@ export async function getAdminData(): Promise<AdminData> {
           projectId: m.project_id,
           projectName: (m.projects as unknown as { name: string } | null)?.name ?? "Projeto",
           role: m.role,
+          organizers: orgCount.get(m.project_id) ?? 0,
         })),
     };
   });

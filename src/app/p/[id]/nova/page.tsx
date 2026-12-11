@@ -1,3 +1,4 @@
+import { organizerOf } from "@/lib/format";
 import Link from "next/link";
 import { proposeIdea } from "@/app/actions";
 import { getMe, getProjectContext } from "@/lib/data";
@@ -6,7 +7,7 @@ export default async function NewIdeaPage({ params }: PageProps<"/p/[id]/nova">)
   const { id } = await params;
   const ctx = await getProjectContext(id);
   const isOrganizer = ctx.me.role === "organizer" || (await getMe()).isAdmin;
-  const organizer = Object.values(ctx.people).find((p) => p.role === "organizer");
+  const organizer = organizerOf(Object.values(ctx.people));
 
   return (
     <main className="flex max-w-[720px] flex-col gap-4 px-5 pt-4 pb-10 lg:px-8 lg:pt-7">

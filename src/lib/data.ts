@@ -275,3 +275,15 @@ export async function getMoveTargets(currentProjectId: string) {
     .neq("project_id", currentProjectId);
   return (data ?? []).map((m) => m.projects as unknown as { id: string; name: string }).filter(Boolean);
 }
+
+// Pessoas cadastradas (só nomes), para escolher quem organiza um projeto novo.
+export async function getPeopleToChoose(): Promise<{ id: string; name: string }[]> {
+  const me = await getMe();
+  if (MOCK) return [{ id: me.id, name: me.name }, { id: "u-diego", name: "Diego Rocha" }, { id: "u-julia", name: "Júlia Prado" }];
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { data } = await createAdminClient().from("profiles").select("id, display_name").order("display_name");
+  // Quem teve o acesso bloqueado não aparece.
+  const { data: list } = await createAdminClient().auth.admin.listUsers({ perPage: 1000 });
+  const banned = new Set((list?.users ?? []).filter((u) => u.banned_until && new Date(u.banned_until) > new Date()).map((u) => u.id));
+  return (data ?? []).filter((p) => !banned.has(p.id)).map((p) => ({ id: p.id, name: p.display_name || "Sem nome" }));
+}
