@@ -3,12 +3,12 @@
 import { useActionState } from "react";
 import { updateName, updatePassword, type AccountState } from "./actions";
 
-const input = "h-12 rounded-xl border-[1.5px] border-[#C9C8D6] bg-cartao px-3.5 font-normal";
+const input = "h-12 rounded-xl border-[1.5px] border-campo bg-cartao px-3.5 font-normal";
 
 function Feedback({ state }: { state: AccountState }) {
   if (!state) return null;
   return (
-    <p role={state.ok ? "status" : "alert"} className={`m-0 text-sm ${state.ok ? "text-aprovado" : "text-red-700"}`}>
+    <p role={state.ok ? "status" : "alert"} className={`m-0 text-sm ${state.ok ? "text-aprovado-tinta" : "text-erro"}`}>
       {state.message}
     </p>
   );
@@ -24,7 +24,7 @@ export function NameForm({ name }: { name: string }) {
         <input name="name" defaultValue={name} required maxLength={80} className={input} />
       </label>
       <Feedback state={state} />
-      <button disabled={pending} className="min-h-11 self-start rounded-xl bg-tinta px-5 font-semibold text-white disabled:opacity-60">Salvar nome</button>
+      <button disabled={pending} className="min-h-11 self-start rounded-xl bg-botao px-5 font-semibold text-sobre-botao disabled:opacity-60">Salvar nome</button>
     </form>
   );
 }
@@ -44,7 +44,7 @@ export function PasswordForm() {
         <input name="confirm" type="password" required minLength={8} autoComplete="new-password" className={input} />
       </label>
       <Feedback state={state} />
-      <button disabled={pending} className="min-h-11 self-start rounded-xl bg-tinta px-5 font-semibold text-white disabled:opacity-60">Salvar senha</button>
+      <button disabled={pending} className="min-h-11 self-start rounded-xl bg-botao px-5 font-semibold text-sobre-botao disabled:opacity-60">Salvar senha</button>
     </form>
   );
 }

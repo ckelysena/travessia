@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { ChatIcon, ToolIcon, Logo } from "@/components/logo";
 import { signOut } from "@/app/login/actions";
+import { ThemeToggle } from "@/components/theme";
 import type { ProjectLink } from "@/lib/types";
 
 type Props = {
@@ -17,7 +18,7 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin }
   return (
     <nav
       aria-label="Projetos"
-      className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col gap-7 overflow-y-auto bg-tinta px-5 py-7 text-[#E6E5EE] lg:flex"
+      className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col gap-7 overflow-y-auto bg-painel px-5 py-7 text-[#E6E5EE] lg:flex"
     >
       <Link href="/" aria-label="Travessia, início" className="text-inherit no-underline">
         <Logo ink="#E6E5EE" />
@@ -78,10 +79,10 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin }
       {activeProjectId && (
         <Link
           href={`/p/${activeProjectId}/aprovar`}
-          className="flex items-center justify-between rounded-xl bg-ia p-3 font-bold text-tinta no-underline"
+          className="flex items-center justify-between rounded-xl bg-ia p-3 font-bold text-sobre-ia no-underline"
         >
           Fila de aprovação
-          <span className="grid h-[26px] min-w-[26px] place-items-center rounded-full bg-tinta px-1.5 text-[13px] text-ia">
+          <span className="grid h-[26px] min-w-[26px] place-items-center rounded-full bg-painel px-1.5 text-[13px] text-ia">
             {pendingTotal ?? 0}
           </span>
         </Link>
@@ -96,6 +97,7 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin }
         <Link href="/conta" className="rounded-[10px] px-3 py-2 text-[#D6D4E3] no-underline hover:bg-[#25233A] hover:text-white">
           Minha conta
         </Link>
+        <ThemeToggle className="rounded-[10px] px-3 py-2 text-left text-[#D6D4E3] hover:bg-[#25233A] hover:text-white" />
       </div>
 
       <div className="flex items-center gap-2.5 text-sm">

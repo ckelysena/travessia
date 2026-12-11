@@ -1,24 +1,108 @@
 @import "tailwindcss";
 
+/* Modo noturno: a classe .dark fica no <html> (ver ThemeScript em layout.tsx). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Cores de dia. */
+:root {
+  --fundo: #EDEDF2;
+  --tinta: #1C1B29;
+  --tinta-suave: #5B5A6E;
+  --cartao: #FFFFFF;
+  --linha: #D8D8E2;
+  --campo: #C9C8D6;
+  --sutil: #E1E0EA;
+  --sutil-claro: #F6F6F9;
+  --painel: #1C1B29;
+  --botao: #1C1B29;
+  --sobre-botao: #FFFFFF;
+  --ia: #F0B429;
+  --sobre-ia: #1C1B29;
+  --ia-fundo: #FEF6E0;
+  --ia-tinta: #7A5B00;
+  --ia-borda: #D9A21B;
+  --ia-linha: #E0D3A8;
+  --aprovado: #1F7A5A;
+  --aprovado-fundo: #E3F2EC;
+  --aprovado-tinta: #1F7A5A;
+  --descartado: #8A8999;
+  --erro: #B42318;
+  --erro-fundo: #FDECEA;
+  --erro-forte: #B42318;
+  --azul: #3B5BDB;
+  --azul-tinta: #2B44A8;
+  --azul-fundo: #E3E8FC;
+  color-scheme: light;
+}
+
+/* Cores de noite: rio escuro, a ponte e o âmbar da IA continuam acesos. */
+.dark {
+  --fundo: #14131E;
+  --tinta: #ECEBF4;
+  --tinta-suave: #A6A4BC;
+  --cartao: #1E1D2C;
+  --linha: #312F45;
+  --campo: #47455F;
+  --sutil: #2A2940;
+  --sutil-claro: #191825;
+  --painel: #0D0C15;
+  --botao: #ECEBF4;
+  --sobre-botao: #14131E;
+  --ia: #F0B429;
+  --sobre-ia: #1C1B29;
+  --ia-fundo: #2B2416;
+  --ia-tinta: #F3CD6E;
+  --ia-borda: #C9921A;
+  --ia-linha: #5A4A24;
+  --aprovado: #1F8A64;
+  --aprovado-fundo: #142C25;
+  --aprovado-tinta: #6ED3AB;
+  --descartado: #8A8999;
+  --erro: #F59A90;
+  --erro-fundo: #3A1B1D;
+  --erro-forte: #C4321F;
+  --azul: #93A8F6;
+  --azul-tinta: #B4C3FA;
+  --azul-fundo: #252C4E;
+  color-scheme: dark;
+}
+
 @theme inline {
-  --color-fundo: #EDEDF2;
-  --color-tinta: #1C1B29;
-  --color-tinta-suave: #5B5A6E;
-  --color-cartao: #FFFFFF;
-  --color-linha: #D8D8E2;
-  --color-ia: #F0B429;
-  --color-ia-fundo: #FEF6E0;
-  --color-aprovado: #1F7A5A;
-  --color-aprovado-fundo: #E3F2EC;
-  --color-descartado: #8A8999;
+  --color-fundo: var(--fundo);
+  --color-tinta: var(--tinta);
+  --color-tinta-suave: var(--tinta-suave);
+  --color-cartao: var(--cartao);
+  --color-linha: var(--linha);
+  --color-campo: var(--campo);
+  --color-sutil: var(--sutil);
+  --color-sutil-claro: var(--sutil-claro);
+  --color-painel: var(--painel);
+  --color-botao: var(--botao);
+  --color-sobre-botao: var(--sobre-botao);
+  --color-ia: var(--ia);
+  --color-sobre-ia: var(--sobre-ia);
+  --color-ia-fundo: var(--ia-fundo);
+  --color-ia-tinta: var(--ia-tinta);
+  --color-ia-borda: var(--ia-borda);
+  --color-ia-linha: var(--ia-linha);
+  --color-aprovado: var(--aprovado);
+  --color-aprovado-fundo: var(--aprovado-fundo);
+  --color-aprovado-tinta: var(--aprovado-tinta);
+  --color-descartado: var(--descartado);
+  --color-erro: var(--erro);
+  --color-erro-fundo: var(--erro-fundo);
+  --color-erro-forte: var(--erro-forte);
+  --color-azul: var(--azul);
+  --color-azul-tinta: var(--azul-tinta);
+  --color-azul-fundo: var(--azul-fundo);
   --font-display: var(--font-bricolage);
   --font-sans: var(--font-figtree);
 }
 
 @layer base {
   body {
-    background: var(--color-fundo);
-    color: var(--color-tinta);
+    background: var(--fundo);
+    color: var(--tinta);
     font-family: var(--font-figtree), system-ui, sans-serif;
   }
 
@@ -29,12 +113,30 @@
 
   body { font-size: 15px; line-height: 1.5; }
 
-  a { color: #3B5BDB; }
+  a { color: var(--azul); }
 
-  :where(button, a, input, textarea, summary):focus-visible {
-    outline: 3px solid #3B5BDB;
+  :where(button, a, input, textarea, select, summary):focus-visible {
+    outline: 3px solid var(--azul);
     outline-offset: 2px;
   }
 
   button { cursor: pointer; font: inherit; }
 }
+
+/* Login: os fios da ponte se desenham uma vez ao abrir a página. */
+.login .strand {
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login .strand:not([stroke-dasharray]) {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: fio 1.1s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+  }
+  .login .strand[stroke-dasharray] {
+    opacity: 0;
+    animation: aparece 0.6s ease-out forwards;
+  }
+}
+@keyframes fio { to { stroke-dashoffset: 0; } }
+@keyframes aparece { to { opacity: 1; } }

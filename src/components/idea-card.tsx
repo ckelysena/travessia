@@ -4,7 +4,7 @@ import { plural, STATUS_LABEL } from "@/lib/format";
 import type { IdeaSummary, Person } from "@/lib/types";
 
 export function statusColor(status: IdeaSummary["status"]) {
-  return status === "approved" ? "text-aprovado" : status === "pending" ? "text-[#8A6100]" : "text-tinta-suave";
+  return status === "approved" ? "text-aprovado-tinta" : status === "pending" ? "text-ia-tinta" : "text-tinta-suave";
 }
 
 export function IdeaCard({
@@ -27,12 +27,12 @@ export function IdeaCard({
       ? "rounded-2xl bg-cartao px-4 py-3.5"
       : active
         ? "rounded-[14px] bg-cartao p-3.5 ring-2 ring-tinta"
-        : "rounded-[14px] bg-[#F6F6F9] p-3.5 hover:bg-cartao";
+        : "rounded-[14px] bg-sutil-claro p-3.5 hover:bg-cartao";
   return (
     <Link
       href={`/p/${projectId}/i/${idea.id}`}
       aria-current={active ? "page" : undefined}
-      className={`flex flex-col gap-2 text-tinta no-underline ${base} ${pending ? "outline-2 -outline-offset-2 outline-dashed outline-[#D9A21B]" : ""}`}
+      className={`flex flex-col gap-2 text-tinta no-underline ${base} ${pending ? "outline-2 -outline-offset-2 outline-dashed outline-ia-borda" : ""}`}
     >
       <strong className={`leading-snug ${variant === "mobile" ? "text-base" : "text-[15px]"}`}>{idea.title}</strong>
       {variant === "mobile" && <Strand parts={idea.strand} />}

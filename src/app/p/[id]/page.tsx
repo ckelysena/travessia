@@ -67,7 +67,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         (inviteUrl ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="convite" className="text-sm font-semibold">Link de convite (vale 14 dias)</label>
-            <input id="convite" readOnly value={inviteUrl} className="w-full rounded-[10px] border-[1.5px] border-[#C9C8D6] bg-fundo p-2.5 text-xs" />
+            <input id="convite" readOnly value={inviteUrl} className="w-full rounded-[10px] border-[1.5px] border-campo bg-fundo p-2.5 text-xs" />
             <span className="text-xs text-tinta-suave">Funciona para quem já tem cadastro. Pessoas novas são cadastradas pelo administrador.</span>
           </div>
         ) : (
@@ -101,7 +101,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
       <h2 className="m-0 text-xl font-bold">Exclusões e mudanças</h2>
       <ol className="m-0 flex list-none flex-col p-0">
         {events.map((e) => (
-          <li key={e.id} className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-start gap-3 border-b border-[#DCDBE5] py-2 text-sm last:border-0">
+          <li key={e.id} className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-start gap-3 border-b border-linha py-2 text-sm last:border-0">
             <span className="mt-1.5 size-2.5 rounded-full" style={{ background: (e.actorId && ctx.people[e.actorId]?.color) || "#9A99AA" }} aria-hidden="true" />
             <span><strong>{(e.actorId && ctx.people[e.actorId]?.name) || "Administrador"}</strong> {EVENT[e.action] ?? e.action} “{e.title}”</span>
             <span className="text-tinta-suave">{shortDate(e.createdAt)}</span>
@@ -126,7 +126,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           {pendingTotal > 0 && (
             <Link
               href={`/p/${id}/aprovar`}
-              className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-[#D9A21B] bg-ia-fundo px-3.5 py-3 text-tinta no-underline"
+              className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-ia-borda bg-ia-fundo px-3.5 py-3 text-tinta no-underline"
             >
               <span className="grid size-[30px] shrink-0 place-items-center rounded-[9px] bg-ia"><SparkIcon size={16} /></span>
               <span className="text-sm leading-snug">
@@ -142,7 +142,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
                 href={f.key === "todas" ? `/p/${id}` : `/p/${id}?filtro=${f.key}`}
                 aria-current={filter === f.key ? "true" : undefined}
                 className={`rounded-full px-3.5 py-2 text-sm font-semibold no-underline ${
-                  filter === f.key ? "bg-tinta text-white" : "border-[1.5px] border-[#C9C8D6] text-tinta"
+                  filter === f.key ? "bg-botao text-sobre-botao" : "border-[1.5px] border-campo text-tinta"
                 }`}
               >
                 {f.label}
@@ -163,9 +163,9 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         </div>
         <Link
           href={`/p/${id}/nova`}
-          className="fixed right-5 bottom-24 z-10 flex items-center gap-2 rounded-[18px] bg-tinta px-5 py-3.5 font-bold text-white no-underline shadow-[0_8px_20px_rgba(28,27,41,0.28)]"
+          className="fixed right-5 bottom-24 z-10 flex items-center gap-2 rounded-[18px] bg-botao px-5 py-3.5 font-bold text-sobre-botao no-underline shadow-[0_8px_20px_rgba(28,27,41,0.28)]"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F0B429" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-ia)" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Nova ideia
         </Link>
       </div>
@@ -173,7 +173,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
       {/* Desktop */}
       <main className="hidden max-w-[760px] flex-col gap-6 px-8 py-7 lg:flex">
         <div className="flex flex-col gap-3">
-          <span className="self-start rounded-full bg-[#E3E8FC] px-2.5 py-1 text-[13px] font-semibold text-[#2B44A8]">
+          <span className="self-start rounded-full bg-azul-fundo px-2.5 py-1 text-[13px] font-semibold text-azul-tinta">
             {plural(people.length, "pessoa tem", "pessoas têm")} acesso
           </span>
           <h1 className="m-0 text-[44px] leading-[1.05] font-extrabold tracking-[-0.025em]">{ctx.project.name}</h1>
@@ -186,7 +186,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         {isOrganizer && pendingTotal > 0 && (
           <Link
             href={`/p/${id}/aprovar`}
-            className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-[#D9A21B] bg-ia-fundo px-4 py-3.5 text-tinta no-underline"
+            className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-ia-borda bg-ia-fundo px-4 py-3.5 text-tinta no-underline"
           >
             <span className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-ia"><SparkIcon /></span>
             <span><strong>{plural(pendingTotal, "item espera", "itens esperam")}</strong> sua aprovação.</span>

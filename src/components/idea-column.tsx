@@ -20,7 +20,7 @@ export function IdeaColumn({
   return (
     <section
       aria-label="Ideias do projeto"
-      className="sticky top-0 hidden h-dvh w-[320px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-[#D9D8E3] px-5 py-7 lg:flex"
+      className="sticky top-0 hidden h-dvh w-[320px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-linha px-5 py-7 lg:flex"
     >
       <div>
         <h2 className="m-0 text-[26px] leading-tight font-bold">
@@ -32,7 +32,7 @@ export function IdeaColumn({
       </div>
       <Link
         href={`/p/${project.id}/nova`}
-        className="rounded-xl bg-tinta px-4 py-3 text-[15px] font-semibold text-white no-underline"
+        className="rounded-xl bg-botao px-4 py-3 text-[15px] font-semibold text-sobre-botao no-underline"
       >
         + Registrar nova ideia
       </Link>

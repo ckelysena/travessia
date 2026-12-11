@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { PROVIDERS, type ProviderId } from "@/lib/ai-providers";
 import { saveAiKey, type AiKeyState } from "./actions";
 
-const field = "h-12 rounded-xl border-[1.5px] border-[#C9C8D6] bg-cartao px-3 text-[15px] font-medium";
+const field = "h-12 rounded-xl border-[1.5px] border-campo bg-cartao px-3 text-[15px] font-medium";
 
 export function AiKeyForm({ current }: { current?: { provider: ProviderId; model: string } }) {
   const [provider, setProvider] = useState<ProviderId>(current?.provider ?? "google");
@@ -30,11 +30,11 @@ export function AiKeyForm({ current }: { current?: { provider: ProviderId; model
               aria-pressed={provider === p.id}
               onClick={() => setProvider(p.id)}
               className={`flex min-h-14 flex-col items-center justify-center rounded-xl border-[1.5px] px-2 text-sm font-semibold ${
-                provider === p.id ? "border-tinta bg-tinta text-white" : "border-[#C9C8D6] bg-cartao text-tinta"
+                provider === p.id ? "border-tinta bg-botao text-sobre-botao" : "border-campo bg-cartao text-tinta"
               }`}
             >
               {p.label}
-              <span className={`text-xs font-normal ${provider === p.id ? "text-[#C9C7DA]" : "text-tinta-suave"}`}>{p.company}</span>
+              <span className={`text-xs font-normal ${provider === p.id ? "opacity-75" : "text-tinta-suave"}`}>{p.company}</span>
             </button>
           ))}
         </div>
@@ -44,7 +44,7 @@ export function AiKeyForm({ current }: { current?: { provider: ProviderId; model
 
       <section aria-label={`Como pegar a chave do ${info.label}`} className="flex flex-col gap-2 rounded-[14px] bg-cartao p-4 text-sm">
         <strong className="text-[15px]">Como conseguir a chave ({info.label})</strong>
-        <p className={`m-0 rounded-[10px] p-2.5 ${info.free ? "bg-[#FBF3DC] text-[#4A3B0E]" : "bg-fundo text-tinta"}`}>
+        <p className={`m-0 rounded-[10px] p-2.5 ${info.free ? "bg-ia-fundo text-ia-tinta" : "bg-fundo text-tinta"}`}>
           <strong>{info.free ? "Grátis, com limites. " : "Pago. "}</strong>
           {info.note}
         </p>
@@ -73,7 +73,7 @@ export function AiKeyForm({ current }: { current?: { provider: ProviderId; model
               placeholder={info.keyHint}
               className={`${field} min-w-0 flex-1`}
             />
-            <button type="button" onClick={() => setShow(!show)} className="h-12 rounded-xl border-[1.5px] border-[#C9C8D6] bg-cartao px-3 text-sm font-semibold">
+            <button type="button" onClick={() => setShow(!show)} className="h-12 rounded-xl border-[1.5px] border-campo bg-cartao px-3 text-sm font-semibold">
               {show ? "Ocultar" : "Mostrar"}
             </button>
           </span>
@@ -89,11 +89,11 @@ export function AiKeyForm({ current }: { current?: { provider: ProviderId; model
             ))}
           </select>
         </label>
-        <button disabled={pending} className="min-h-[50px] rounded-[14px] bg-tinta text-[15px] font-bold text-white disabled:opacity-60">
+        <button disabled={pending} className="min-h-[50px] rounded-[14px] bg-botao text-[15px] font-bold text-sobre-botao disabled:opacity-60">
           {pending ? "Testando a chave…" : "Testar e salvar"}
         </button>
         {state && (
-          <p role={state.ok ? "status" : "alert"} className={`m-0 flex items-center gap-2 text-sm font-semibold ${state.ok ? "text-aprovado" : "text-red-700"}`}>
+          <p role={state.ok ? "status" : "alert"} className={`m-0 flex items-center gap-2 text-sm font-semibold ${state.ok ? "text-aprovado-tinta" : "text-erro"}`}>
             {state.ok && (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg>
             )}

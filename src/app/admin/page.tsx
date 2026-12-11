@@ -13,7 +13,7 @@ const ROLE = { organizer: "Organizador", member: "Colaborador" } as const;
 export default async function AdminPage() {
   const me = await requireAdmin();
   const [{ users, projects }, myProjects] = await Promise.all([getAdminData(), getMyProjects()]);
-  const select = "h-10 rounded-[10px] border-[1.5px] border-[#C9C8D6] bg-cartao px-2 text-sm";
+  const select = "h-10 rounded-[10px] border-[1.5px] border-campo bg-cartao px-2 text-sm";
   const small = "min-h-10 rounded-[10px] px-3 text-sm font-semibold";
 
   return (
@@ -44,8 +44,8 @@ export default async function AdminPage() {
                       <span className="block truncate text-sm text-tinta-suave">{u.email}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {u.isAdmin && <span className="rounded-full bg-[#E3E8FC] px-2.5 py-1 font-semibold text-[#2B44A8]">Administrador</span>}
-                      {u.banned && <span className="rounded-full bg-red-50 px-2.5 py-1 font-semibold text-red-700">Acesso bloqueado</span>}
+                      {u.isAdmin && <span className="rounded-full bg-azul-fundo px-2.5 py-1 font-semibold text-azul-tinta">Administrador</span>}
+                      {u.banned && <span className="rounded-full bg-erro-fundo px-2.5 py-1 font-semibold text-erro">Acesso bloqueado</span>}
                       <span className="text-tinta-suave">{u.lastSignIn ? `Último acesso em ${shortDate(u.lastSignIn)}` : "Ainda não entrou"}</span>
                     </div>
                   </div>
@@ -66,7 +66,7 @@ export default async function AdminPage() {
                           <span className="text-xs text-tinta-suave">Único organizador: defina outro antes de tirar</span>
                         ) : (
                           <form action={removeFromProject.bind(null, m.projectId, u.id)}>
-                            <button className={`${small} text-red-700 hover:bg-red-50`}>Remover do projeto</button>
+                            <button className={`${small} text-erro hover:bg-erro-fundo`}>Remover do projeto</button>
                           </form>
                         )}
                       </li>
@@ -88,12 +88,12 @@ export default async function AdminPage() {
                           <option value="member">{ROLE.member}</option>
                           <option value="organizer">{ROLE.organizer}</option>
                         </select>
-                        <button className={`${small} bg-tinta text-white`}>Incluir no projeto</button>
+                        <button className={`${small} bg-botao text-sobre-botao`}>Incluir no projeto</button>
                       </form>
                     )}
                     {u.id !== me.id && !u.banned && (
                       <form action={setAdmin.bind(null, u.id, !u.isAdmin)}>
-                        <button className={`${small} text-[#2B44A8] hover:bg-[#E3E8FC]`}>
+                        <button className={`${small} text-azul-tinta hover:bg-azul-fundo`}>
                           {u.isAdmin ? "Tirar administração" : "Tornar administrador"}
                         </button>
                       </form>
