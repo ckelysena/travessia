@@ -42,15 +42,15 @@ export default async function Home() {
             <form action={createProject} className="flex flex-col gap-3.5">
               <label className="flex flex-col gap-1.5 font-semibold">
                 Nome
-                <input name="name" required maxLength={120} className="h-12 rounded-xl border-[1.5px] border-[#C9C8D6] px-3.5 font-normal" />
+                <input name="name" required maxLength={120} className="h-12 rounded-xl border-[1.5px] border-campo px-3.5 font-normal" />
               </label>
               <label className="flex flex-col gap-1.5 font-semibold">
                 Do que se trata (opcional)
-                <textarea name="description" rows={2} className="rounded-xl border-[1.5px] border-[#C9C8D6] px-3.5 py-3 font-normal" />
+                <textarea name="description" rows={2} className="rounded-xl border-[1.5px] border-campo px-3.5 py-3 font-normal" />
               </label>
               <label className="flex flex-col gap-1.5 font-semibold">
                 Quem vai organizar
-                <select name="organizerId" defaultValue={me.id} className="h-12 rounded-xl border-[1.5px] border-[#C9C8D6] bg-cartao px-3 font-normal">
+                <select name="organizerId" defaultValue={me.id} className="h-12 rounded-xl border-[1.5px] border-campo bg-cartao px-3 font-normal">
                   {people.map((p) => (
                     <option key={p.id} value={p.id}>{p.id === me.id ? `${p.name} (você)` : p.name}</option>
                   ))}
@@ -59,7 +59,7 @@ export default async function Home() {
               <p className="m-0 text-[13px] text-tinta-suave">
                 Quem organiza conduz as fases de criação e execução do projeto: aprova, edita ou descarta ideias e sugestões. Se escolher outra pessoa, você entra como colaborador. O administrador pode incluir mais organizadores depois.
               </p>
-              <button className="min-h-11 self-start rounded-xl bg-tinta px-5 font-semibold text-white">Criar projeto</button>
+              <button className="min-h-11 self-start rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Criar projeto</button>
             </form>
           </section>
         </main>
