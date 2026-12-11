@@ -7,7 +7,7 @@ import { saveAiKey, type AiKeyState } from "./actions";
 const field = "h-12 rounded-xl border-[1.5px] border-[#C9C8D6] bg-cartao px-3 text-[15px] font-medium";
 
 export function AiKeyForm({ current }: { current?: { provider: ProviderId; model: string } }) {
-  const [provider, setProvider] = useState<ProviderId>(current?.provider ?? "anthropic");
+  const [provider, setProvider] = useState<ProviderId>(current?.provider ?? "google");
   const [show, setShow] = useState(false);
   const [state, action, pending] = useActionState<AiKeyState, FormData>(saveAiKey, null);
   const info = PROVIDERS.find((p) => p.id === provider)!;
@@ -16,8 +16,14 @@ export function AiKeyForm({ current }: { current?: { provider: ProviderId; model
     <div className="flex flex-col gap-4">
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-2 p-0 text-sm font-semibold">Serviço</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {PROVIDERS.map((p) => (
+        {[
+          { title: "Gratuitas", list: PROVIDERS.filter((p) => p.free) },
+          { title: "Pagas (se você já tem conta)", list: PROVIDERS.filter((p) => !p.free) },
+        ].map((g) => (
+        <div key={g.title} className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-semibold text-tinta-suave">{g.title}</span>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {g.list.map((p) => (
             <button
               key={p.id}
               type="button"
@@ -32,10 +38,16 @@ export function AiKeyForm({ current }: { current?: { provider: ProviderId; model
             </button>
           ))}
         </div>
+        </div>
+        ))}
       </fieldset>
 
-      <section aria-label={`Como pegar a chave da ${info.company}`} className="flex flex-col gap-2 rounded-[14px] bg-cartao p-4 text-sm">
-        <strong className="text-[15px]">Como conseguir a chave ({info.company})</strong>
+      <section aria-label={`Como pegar a chave do ${info.label}`} className="flex flex-col gap-2 rounded-[14px] bg-cartao p-4 text-sm">
+        <strong className="text-[15px]">Como conseguir a chave ({info.label})</strong>
+        <p className={`m-0 rounded-[10px] p-2.5 ${info.free ? "bg-[#FBF3DC] text-[#4A3B0E]" : "bg-fundo text-tinta"}`}>
+          <strong>{info.free ? "Grátis, com limites. " : "Pago. "}</strong>
+          {info.note}
+        </p>
         <ol className="m-0 flex flex-col gap-1.5 list-decimal pl-5 marker:font-semibold">
           {info.steps.map((s) => (
             <li key={s}>{s}</li>

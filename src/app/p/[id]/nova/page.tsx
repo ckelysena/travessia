@@ -27,7 +27,7 @@ export default async function NewIdeaPage({ params }: PageProps<"/p/[id]/nova">)
         </label>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[13px] text-tinta-suave">
-            {isOrganizer ? "Fica registrada com seu nome e a data." : `Fica registrada com seu nome e vai para a aprovação de ${organizer?.name ?? "quem organiza"}.`}
+            {isOrganizer ? "Fica registrada com seu nome e vai para a fila de aprovação. Aprove lá para entrar na lista do projeto." : `Fica registrada com seu nome e vai para a aprovação de ${organizer?.name ?? "quem organiza"}.`}
           </span>
           <button className="min-h-11 rounded-xl bg-tinta px-5 font-semibold text-white">Registrar ideia</button>
         </div>

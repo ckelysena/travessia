@@ -150,7 +150,7 @@ export default async function ToolsPage({ params }: PageProps<"/p/[id]/ferrament
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[13px] text-tinta-suave">
             {canModerate
-              ? "Fica registrada com seu nome e a data."
+              ? "Fica registrada com seu nome e aparece em Aguardando aprovação. Aprove para entrar na lista."
               : `Fica registrada com seu nome e entra na lista quando ${organizer?.name ?? "quem organiza"} aprovar.`}
           </span>
           <button className="min-h-11 rounded-xl bg-tinta px-5 font-semibold text-white">Registrar ferramenta</button>

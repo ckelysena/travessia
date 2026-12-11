@@ -185,7 +185,7 @@ export default async function IdeaPage({ params }: PageProps<"/p/[id]/i/[ideaId]
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-[13px] text-tinta-suave">
                 {isOrganizer
-                  ? "Sua contribuição entra direto, com seu nome e a data."
+                  ? "Fica registrada com seu nome e a data, e vai para a fila de aprovação. Aprove lá para entrar no texto."
                   : `Fica registrada com seu nome e a data, e entra no texto quando ${organizer?.name ?? "a organizadora"} aprovar.`}
               </span>
               <button className="min-h-11 rounded-xl bg-tinta px-5 text-[15px] font-semibold text-white">Enviar contribuição</button>

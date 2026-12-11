@@ -50,7 +50,7 @@ export default async function ProjectChatPage({ params }: PageProps<"/p/[id]/ia"
         {header}
         <AiInvite
           title={status.state === "unreadable" ? "Cole sua chave de novo" : "Conecte sua IA para conversar"}
-          text="Com a sua chave do Claude, ChatGPT ou Gemini, você conversa com uma IA que já conhece as ideias deste projeto. O que ela sugerir vai para a fila de aprovação, nunca direto nas ideias."
+          text="Com uma chave grátis (Gemini, Groq ou OpenRouter) ou paga (Claude ou ChatGPT), você conversa com uma IA que já conhece as ideias deste projeto. O que ela sugerir vai para a fila de aprovação, nunca direto nas ideias."
         />
       </main>
     );

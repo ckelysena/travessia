@@ -2,6 +2,7 @@ import "server-only";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGroq } from "@ai-sdk/groq";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tryDecryptSecret } from "@/lib/crypto";
 import { providerById, type ProviderId } from "@/lib/ai-providers";
@@ -14,6 +15,11 @@ export function modelFor(provider: ProviderId, apiKey: string, model: string) {
       return createOpenAI({ apiKey })(model);
     case "google":
       return createGoogleGenerativeAI({ apiKey })(model);
+    case "groq":
+      return createGroq({ apiKey })(model);
+    case "openrouter":
+      // OpenRouter fala o formato de chat da OpenAI.
+      return createOpenAI({ apiKey, baseURL: "https://openrouter.ai/api/v1", name: "openrouter" }).chat(model);
   }
 }
 
@@ -76,6 +82,9 @@ export function explainAiError(err: unknown): string {
   if (status === 404 || text.includes("model")) {
     return "Esse modelo não está disponível para a sua conta. Escolha outro modelo.";
   }
-  if (status === 429) return "O serviço de IA pediu para esperar um pouco (muitas chamadas). Tente de novo em instantes.";
+  if (text.includes("data policy") || text.includes("no endpoints found")) {
+    return "No OpenRouter, abra Settings > Privacy e permita os modelos gratuitos. Depois tente de novo.";
+  }
+  if (status === 429) return "Você atingiu o limite do serviço de IA (comum nos planos grátis). Espere um pouco ou tente amanhã.";
   return "O serviço de IA não respondeu agora. Tente de novo em instantes.";
 }
