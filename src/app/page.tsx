@@ -1,69 +1,66 @@
-import Image from "next/image";
+import Link from "next/link";
+import { Header } from "@/components/header";
+import { requireUser } from "@/lib/data";
+import { createProject } from "./actions";
 
-export default function Home() {
+export default async function Home() {
+  const { supabase, userId } = await requireUser();
+
+  const [{ data: profile }, { data: memberships }] = await Promise.all([
+    supabase.from("profiles").select("display_name, color").eq("id", userId).single(),
+    supabase
+      .from("project_members")
+      .select("role, color, projects(id, name, description)")
+      .eq("user_id", userId)
+      .order("joined_at", { ascending: false }),
+  ]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <>
+      <Header name={profile?.display_name ?? ""} color={profile?.color ?? "#5B5BD6"} />
+      <main className="mx-auto w-full max-w-3xl flex-1 px-6 pb-16">
+        <h1 className="mb-6 text-4xl font-bold">Seus projetos</h1>
+
+        <ul className="mb-10 grid gap-3">
+          {(memberships ?? []).map((m) => {
+            const p = m.projects as unknown as { id: string; name: string; description: string } | null;
+            if (!p) return null;
+            return (
+              <li key={p.id}>
+                <Link href={`/p/${p.id}`} className="block rounded-2xl bg-cartao p-5 hover:shadow-sm">
+                  <span className="flex items-center justify-between">
+                    <span className="font-display text-xl font-semibold">{p.name}</span>
+                    {m.role === "organizer" && (
+                      <span className="rounded-full bg-fundo px-2.5 py-1 text-xs">Você organiza</span>
+                    )}
+                  </span>
+                  {p.description && <span className="mt-1 block text-tinta-suave">{p.description}</span>}
+                </Link>
+              </li>
+            );
+          })}
+          {memberships?.length === 0 && (
+            <li className="rounded-2xl border border-dashed border-linha p-6 text-tinta-suave">
+              Você ainda não participa de nenhum projeto. Crie o primeiro abaixo ou abra um convite.
+            </li>
+          )}
+        </ul>
+
+        <section className="rounded-2xl bg-cartao p-6">
+          <h2 className="mb-4 text-xl font-semibold">Novo projeto</h2>
+          <form action={createProject} className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Nome</span>
+              <input name="name" required maxLength={120} className="h-11 rounded-xl border border-linha px-3" />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Do que se trata (opcional)</span>
+              <textarea name="description" rows={2} className="rounded-xl border border-linha p-3" />
+            </label>
+            <button className="h-11 self-start rounded-xl bg-tinta px-5 font-medium text-white">Criar projeto</button>
+          </form>
+        </section>
       </main>
-    </div>
+    </>
   );
 }

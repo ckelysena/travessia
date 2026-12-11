@@ -1,0 +1,49 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type LoginState = { ok: boolean; message: string } | null;
+
+function safeNext(next: FormDataEntryValue | null): string {
+  const v = typeof next === "string" ? next : "/";
+  return v.startsWith("/") && !v.startsWith("//") ? v : "/";
+}
+
+async function siteUrl() {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  return `${proto}://${host}`;
+}
+
+export async function sendMagicLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const name = String(formData.get("name") ?? "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, message: "Digite um e-mail válido." };
+  }
+
+  const supabase = await createClient();
+  const next = safeNext(formData.get("next"));
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: {
+      emailRedirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
+      data: name ? { name } : undefined,
+    },
+  });
+
+  if (error) {
+    return { ok: false, message: "Não foi possível enviar o link agora. Tente de novo em instantes." };
+  }
+  return { ok: true, message: `Enviamos um link de acesso para ${email}. Abra seu e-mail para entrar.` };
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
