@@ -45,7 +45,7 @@ export function LoginForm({ next }: { next: string }) {
             {pwPending ? "Entrando…" : "Entrar"}
           </button>
           <p className="m-0 text-sm text-tinta-suave">
-            Primeiro acesso ou esqueceu a senha? Use{" "}
+            Esqueceu a senha ou ainda não criou uma? Use{" "}
             <button type="button" onClick={() => setMode("link")} className="font-semibold text-[#3B5BDB] underline">
               o link por e-mail
             </button>{" "}
@@ -58,10 +58,6 @@ export function LoginForm({ next }: { next: string }) {
         <form action={linkAction} className="flex flex-col gap-3.5">
           <input type="hidden" name="next" value={next} />
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            Seu nome (opcional)
-            <input name="name" autoComplete="name" className={input} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
             E-mail
             <input name="email" type="email" required autoComplete="email" className={input} />
           </label>
@@ -69,7 +65,7 @@ export function LoginForm({ next }: { next: string }) {
           <button type="submit" disabled={linkPending} className="min-h-12 rounded-xl bg-tinta font-semibold text-white disabled:opacity-60">
             {linkPending ? "Enviando…" : "Receber link de acesso"}
           </button>
-          <p className="m-0 text-sm text-tinta-suave">Você recebe um link por e-mail. Depois de entrar, a sessão continua aberta neste aparelho até você clicar em Sair.</p>
+          <p className="m-0 text-sm text-tinta-suave">Funciona só para quem já foi cadastrado pelo administrador. A sessão continua aberta neste aparelho até você clicar em Sair.</p>
         </form>
       )}
     </div>

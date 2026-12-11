@@ -21,7 +21,6 @@ async function siteUrl() {
 
 export async function sendMagicLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const name = String(formData.get("name") ?? "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, message: "Digite um e-mail válido." };
   }
@@ -32,12 +31,16 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
     email,
     options: {
       emailRedirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
-      data: name ? { name } : undefined,
+      // Só quem o administrador cadastrou pode entrar: nada de conta criada sozinha.
+      shouldCreateUser: false,
     },
   });
 
   if (error) {
     console.error("signInWithOtp falhou:", error.status, error.code, error.message);
+    if (error.code === "otp_disabled" || error.code === "signup_disabled" || error.code === "user_not_found") {
+      return { ok: false, message: "Este e-mail não está cadastrado no Travessia. Peça acesso ao administrador." };
+    }
     if (error.code === "over_email_send_rate_limit" || error.status === 429) {
       return { ok: false, message: "Limite de e-mails atingido. Aguarde alguns minutos e tente de novo." };
     }

@@ -66,6 +66,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <div className="flex flex-col gap-1.5">
             <label htmlFor="convite" className="text-sm font-semibold">Link de convite (vale 14 dias)</label>
             <input id="convite" readOnly value={inviteUrl} className="w-full rounded-[10px] border-[1.5px] border-[#C9C8D6] bg-fundo p-2.5 text-xs" />
+            <span className="text-xs text-tinta-suave">Funciona para quem já tem cadastro. Pessoas novas são cadastradas pelo administrador.</span>
           </div>
         ) : (
           <form action={createInvite.bind(null, id)}>
