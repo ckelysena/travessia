@@ -72,3 +72,29 @@ export async function editIdea(projectId: string, ideaId: string, formData: Form
   if (error) throw new Error("Só a organizadora pode editar.");
   refresh(projectId);
 }
+
+export async function deleteIdea(projectId: string, ideaId: string) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("ideas").delete().eq("id", ideaId);
+  if (error) throw new Error("Só quem organiza o projeto ou o administrador pode excluir ideias.");
+  refresh(projectId);
+  redirect(`/p/${projectId}`);
+}
+
+export async function deleteContribution(projectId: string, contributionId: string) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("contributions").delete().eq("id", contributionId);
+  if (error) throw new Error("Só quem organiza o projeto ou o administrador pode excluir trechos.");
+  refresh(projectId);
+}
+
+export async function moveIdea(projectId: string, ideaId: string, formData: FormData) {
+  const { supabase } = await requireUser();
+  const target = String(formData.get("target") ?? "");
+  if (!target) return;
+  const { error } = await supabase.rpc("move_idea", { p_idea: ideaId, p_target: target });
+  if (error) throw new Error("Não foi possível mover: só o administrador, ou quem organiza os dois projetos, pode mover ideias.");
+  refresh(projectId);
+  refresh(target);
+  redirect(`/p/${target}/i/${ideaId}`);
+}

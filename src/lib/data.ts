@@ -173,7 +173,7 @@ export async function getIdeaDetail(projectId: string, ideaId: string): Promise<
   const pending: PendingContribution[] = [];
   for (const c of contribs ?? []) {
     if (c.status === "approved") {
-      paragraphs.push({ key: c.id, authorId: c.author_id, when: c.created_at, text: c.body, ai: c.origin === "ai" });
+      paragraphs.push({ key: c.id, contributionId: c.id, authorId: c.author_id, when: c.created_at, text: c.body, ai: c.origin === "ai" });
     } else if (c.status === "pending") {
       pending.push({ id: c.id, ideaId, authorId: c.author_id, body: c.body, origin: c.origin, createdAt: c.created_at });
     }
@@ -234,4 +234,44 @@ export async function getApprovalQueue(projectId: string) {
     createdAt: c.created_at,
   }));
   return { pendingIdeas, pendingContribs };
+}
+
+export type ProjectEvent = { id: number; actorId: string | null; action: string; title: string; createdAt: string };
+
+// Exclusões e mudanças de projeto, que não aparecem no histórico de nenhuma ideia aberta.
+export async function getProjectEvents(projectId: string): Promise<ProjectEvent[]> {
+  if (MOCK) return [];
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("activity_log")
+    .select("id, action, actor_id, before, after, idea_id, created_at")
+    .eq("project_id", projectId)
+    .in("action", ["deleted", "moved", "moved_out"])
+    .order("created_at", { ascending: false })
+    .limit(15);
+  return (data ?? [])
+    .filter((e) => e.action !== "deleted" || !e.idea_id) // só ideias inteiras apagadas
+    .map((e) => {
+      const b = (e.before ?? {}) as { title?: string; body?: string };
+      const a = (e.after ?? {}) as { title?: string };
+      return { id: e.id, actorId: e.actor_id, action: e.action, title: b.title ?? a.title ?? b.body ?? "", createdAt: e.created_at };
+    });
+}
+
+// Projetos para onde uma ideia pode ser movida (o banco confere a permissão de novo).
+export async function getMoveTargets(currentProjectId: string) {
+  if (MOCK) return [{ id: "loja", name: "Loja física 2027" }];
+  const { supabase, userId } = await requireUser();
+  const me = await getMe();
+  if (me.isAdmin) {
+    const { data } = await supabase.from("projects").select("id, name").neq("id", currentProjectId).order("name");
+    return data ?? [];
+  }
+  const { data } = await supabase
+    .from("project_members")
+    .select("projects(id, name)")
+    .eq("user_id", userId)
+    .eq("role", "organizer")
+    .neq("project_id", currentProjectId);
+  return (data ?? []).map((m) => m.projects as unknown as { id: string; name: string }).filter(Boolean);
 }

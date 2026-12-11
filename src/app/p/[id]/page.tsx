@@ -5,8 +5,8 @@ import { IdeaCard } from "@/components/idea-card";
 import { SparkIcon } from "@/components/logo";
 import { MobileTop } from "@/components/mobile-top";
 import { createInvite } from "@/app/actions";
-import { getMe, getProjectContext, MOCK, requireUser } from "@/lib/data";
-import { plural } from "@/lib/format";
+import { getMe, getProjectContext, getProjectEvents, MOCK, requireUser } from "@/lib/data";
+import { plural, shortDate } from "@/lib/format";
 
 const FILTERS = [
   { key: "todas", label: "Todas" },
@@ -34,8 +34,8 @@ async function getInviteUrl(projectId: string) {
 export default async function ProjectPage({ params, searchParams }: PageProps<"/p/[id]">) {
   const { id } = await params;
   const { filtro } = await searchParams;
-  const [ctx, account] = await Promise.all([getProjectContext(id), getMe()]);
-  const isOrganizer = ctx.me.role === "organizer";
+  const [ctx, account, events] = await Promise.all([getProjectContext(id), getMe(), getProjectEvents(id)]);
+  const isOrganizer = ctx.me.role === "organizer" || account.isAdmin;
   const inviteUrl = isOrganizer ? await getInviteUrl(id) : null;
   const people = Object.values(ctx.people);
   const organizer = people.find((p) => p.role === "organizer");
@@ -74,6 +74,22 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           </form>
         ))}
     </div>
+  );
+
+  const EVENT = { deleted: "excluiu a ideia", moved: "trouxe de outro projeto a ideia", moved_out: "moveu para outro projeto a ideia" } as Record<string, string>;
+  const eventsBox = events.length > 0 && (
+    <section aria-label="Exclusões e mudanças" className="flex flex-col gap-2 rounded-[18px] bg-cartao p-5">
+      <h2 className="m-0 text-xl font-bold">Exclusões e mudanças</h2>
+      <ol className="m-0 flex list-none flex-col p-0">
+        {events.map((e) => (
+          <li key={e.id} className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-start gap-3 border-b border-[#DCDBE5] py-2 text-sm last:border-0">
+            <span className="mt-1.5 size-2.5 rounded-full" style={{ background: (e.actorId && ctx.people[e.actorId]?.color) || "#9A99AA" }} aria-hidden="true" />
+            <span><strong>{(e.actorId && ctx.people[e.actorId]?.name) || "Administrador"}</strong> {EVENT[e.action] ?? e.action} “{e.title}”</span>
+            <span className="text-tinta-suave">{shortDate(e.createdAt)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 
   return (
@@ -123,6 +139,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             )}
           </div>
           {team}
+          {eventsBox}
         </div>
         <Link
           href={`/p/${id}/nova`}
@@ -156,6 +173,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           </Link>
         )}
         {team}
+        {eventsBox}
       </main>
     </>
   );

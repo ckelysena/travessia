@@ -35,6 +35,15 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
 
+  // Quem entrou com senha provisória precisa criar a própria senha antes de usar o app.
+  const mustChange = (user?.app_metadata as { must_change_password?: boolean } | undefined)?.must_change_password;
+  if (user && mustChange && !isPublic && path !== "/conta") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/conta";
+    url.search = "?trocar=1";
+    return NextResponse.redirect(url);
+  }
+
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

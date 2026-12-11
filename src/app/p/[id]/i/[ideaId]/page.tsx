@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { AiRail } from "@/components/ai-rail";
-import { contribute, editIdea, setContributionStatus, setIdeaStatus } from "@/app/actions";
-import { getIdeaDetail, getProjectContext } from "@/lib/data";
+import { contribute, deleteContribution, deleteIdea, editIdea, moveIdea, setContributionStatus, setIdeaStatus } from "@/app/actions";
+import { getIdeaDetail, getMe, getMoveTargets, getProjectContext } from "@/lib/data";
 import { ACTION_LABEL, AI_COLOR, longDate, plural, shortDate, STATUS_LABEL } from "@/lib/format";
 
 export default async function IdeaPage({ params }: PageProps<"/p/[id]/i/[ideaId]">) {
   const { id, ideaId } = await params;
-  const [ctx, idea] = await Promise.all([getProjectContext(id), getIdeaDetail(id, ideaId)]);
+  const [ctx, idea, account] = await Promise.all([getProjectContext(id), getIdeaDetail(id, ideaId), getMe()]);
   const people = ctx.people;
-  const isOrganizer = ctx.me.role === "organizer";
+  const isOrganizer = ctx.me.role === "organizer" || account.isAdmin;
+  const moveTargets = isOrganizer ? await getMoveTargets(id) : [];
   const organizer = Object.values(people).find((p) => p.role === "organizer");
   const author = people[idea.authorId];
   const humanPending = idea.pending.filter((c) => c.origin === "human");
@@ -62,11 +63,11 @@ export default async function IdeaPage({ params }: PageProps<"/p/[id]/i/[ideaId]
                   <button className="min-h-11 rounded-xl bg-aprovado px-[18px] text-[15px] font-semibold text-white">Aprovar ideia</button>
                 </form>
               )}
-              <details className="group">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-xl border-[1.5px] border-tinta px-[18px] text-[15px] font-semibold">
+              <details className="group open:w-full open:basis-full">
+                <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center rounded-xl border-[1.5px] border-tinta px-[18px] text-[15px] font-semibold">
                   Editar e completar
                 </summary>
-                <form action={editIdea.bind(null, id, ideaId)} className="mt-3 flex w-[min(640px,85vw)] flex-col gap-2 rounded-2xl bg-cartao p-4">
+                <form action={editIdea.bind(null, id, ideaId)} className="mt-3 flex w-full flex-col gap-2 rounded-2xl bg-cartao p-4">
                   <label className="flex flex-col gap-1 text-sm font-semibold">
                     Título
                     <input name="title" defaultValue={idea.title} required className="h-11 rounded-xl border-[1.5px] border-[#C9C8D6] px-3 font-normal" />
@@ -83,6 +84,35 @@ export default async function IdeaPage({ params }: PageProps<"/p/[id]/i/[ideaId]
                   <button className="min-h-11 rounded-xl px-4 text-[15px] text-tinta-suave hover:bg-[#E1E0EA]">Descartar</button>
                 </form>
               )}
+              <details className="open:w-full open:basis-full">
+                <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center rounded-xl px-4 text-[15px] text-tinta-suave hover:bg-[#E1E0EA]">
+                  Mover ou excluir
+                </summary>
+                <div className="mt-3 flex w-full flex-col gap-4 rounded-2xl bg-cartao p-4">
+                  {moveTargets.length > 0 ? (
+                    <form action={moveIdea.bind(null, id, ideaId)} className="flex flex-wrap items-end gap-2">
+                      <label className="flex flex-col gap-1 text-sm font-semibold">
+                        Mover para o projeto
+                        <select name="target" className="h-11 rounded-xl border-[1.5px] border-[#C9C8D6] bg-cartao px-2 font-normal">
+                          {moveTargets.map((p) => (
+                            <option key={p.id} value={p.id}>{p.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <button className="min-h-11 rounded-xl border-[1.5px] border-tinta px-4 font-semibold">Mover ideia</button>
+                      <span className="w-full text-xs text-tinta-suave">A ideia leva junto as contribuições e o histórico. A mudança fica registrada nos dois projetos.</span>
+                    </form>
+                  ) : (
+                    <p className="m-0 text-sm text-tinta-suave">Para mover esta ideia, você precisa organizar outro projeto.</p>
+                  )}
+                  <form action={deleteIdea.bind(null, id, ideaId)} className="flex flex-col gap-2 rounded-xl bg-red-50 p-3">
+                    <p className="m-0 text-sm text-red-800">
+                      Excluir apaga a ideia e as contribuições dela. Fica registrado no projeto quem excluiu e quando.
+                    </p>
+                    <button className="min-h-10 self-start rounded-[10px] bg-red-700 px-4 text-sm font-semibold text-white">Excluir ideia</button>
+                  </form>
+                </div>
+              </details>
             </div>
           )}
         </header>
@@ -96,6 +126,13 @@ export default async function IdeaPage({ params }: PageProps<"/p/[id]/i/[ideaId]
                   {shortDate(p.when)}
                   {p.edited ? ", editado" : ""}
                 </span>
+                {isOrganizer && p.contributionId && (
+                  <form action={deleteContribution.bind(null, id, p.contributionId)} className="ml-auto">
+                    <button className="rounded-md px-2 py-0.5 text-xs text-tinta-suave hover:bg-red-50 hover:text-red-700" aria-label={`Excluir trecho de ${name(p.authorId)}`}>
+                      Excluir trecho
+                    </button>
+                  </form>
+                )}
               </div>
               <p className="m-0 max-w-[62ch] pl-4 text-base leading-relaxed whitespace-pre-wrap">{p.text}</p>
             </div>

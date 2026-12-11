@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { setContributionStatus, setIdeaStatus } from "@/app/actions";
-import { getApprovalQueue, getProjectContext } from "@/lib/data";
+import { getApprovalQueue, getMe, getProjectContext } from "@/lib/data";
 import { AI_COLOR, shortDate } from "@/lib/format";
 
 const TABS = [
@@ -13,7 +13,7 @@ export default async function ApprovalPage({ params, searchParams }: PageProps<"
   const { id } = await params;
   const { aba } = await searchParams;
   const [ctx, queue] = await Promise.all([getProjectContext(id), getApprovalQueue(id)]);
-  const isOrganizer = ctx.me.role === "organizer";
+  const isOrganizer = ctx.me.role === "organizer" || (await getMe()).isAdmin;
   const organizer = Object.values(ctx.people).find((p) => p.role === "organizer");
   const name = (uid: string) => ctx.people[uid]?.name ?? "Alguém";
 

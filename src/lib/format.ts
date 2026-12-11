@@ -31,6 +31,8 @@ export const ACTION_LABEL: Record<string, [string, string]> = {
   approved: ["aprovou a ideia", "aprovou uma contribuição"],
   discarded: ["descartou a ideia", "descartou uma contribuição"],
   reopened: ["reabriu a ideia", "reabriu uma contribuição"],
+  deleted: ["excluiu um trecho", "excluiu um trecho"],
+  moved: ["trouxe a ideia de outro projeto", "trouxe a ideia de outro projeto"],
 };
 
 export const AI_COLOR = "#B07A00";

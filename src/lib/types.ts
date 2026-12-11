@@ -42,6 +42,7 @@ export type Paragraph = {
   text: string;
   ai: boolean;
   edited?: boolean;
+  contributionId?: string;
 };
 
 export type PendingContribution = {

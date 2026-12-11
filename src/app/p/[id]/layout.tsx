@@ -6,7 +6,7 @@ import { getMe, getProjectContext } from "@/lib/data";
 export default async function ProjectLayout({ children, params }: LayoutProps<"/p/[id]">) {
   const { id } = await params;
   const [ctx, me] = await Promise.all([getProjectContext(id), getMe()]);
-  const isOrganizer = ctx.me.role === "organizer";
+  const isOrganizer = ctx.me.role === "organizer" || me.isAdmin;
   const pendingTotal = ctx.pendingIdeas + ctx.pendingContributions;
 
   return (

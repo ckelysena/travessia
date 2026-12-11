@@ -62,6 +62,8 @@ export async function createUser(_prev: AdminState, formData: FormData): Promise
     email_confirm: true,
     password: password || undefined,
     user_metadata: name ? { name } : undefined,
+    // Senha provisória: o app obriga a trocar no primeiro acesso.
+    app_metadata: password ? { must_change_password: true } : undefined,
   });
   if (error) {
     if (error.code !== "email_exists") {
