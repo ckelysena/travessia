@@ -1,170 +1,160 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { Header } from "@/components/header";
-import { requireUser, type ItemOrigin, type ItemStatus } from "@/lib/data";
-import { createInvite, proposeIdea, setIdeaStatus } from "@/app/actions";
+import { Avatar } from "@/components/avatar";
+import { IdeaCard } from "@/components/idea-card";
+import { SparkIcon } from "@/components/logo";
+import { MobileTop } from "@/components/mobile-top";
+import { createInvite } from "@/app/actions";
+import { getProjectContext, MOCK, requireUser } from "@/lib/data";
+import { plural } from "@/lib/format";
 
-type Idea = {
-  id: string;
-  title: string;
-  body: string;
-  status: ItemStatus;
-  origin: ItemOrigin;
-  author_id: string;
-  created_at: string;
-};
+const FILTERS = [
+  { key: "todas", label: "Todas" },
+  { key: "aguardando", label: "Aguardando" },
+  { key: "aprovadas", label: "Aprovadas" },
+] as const;
 
-const STATUS_LABEL: Record<ItemStatus, string> = {
-  pending: "Aguardando aprovação",
-  approved: "Aprovada",
-  discarded: "Descartada",
-};
-
-export default async function ProjectPage({ params }: PageProps<"/p/[id]">) {
-  const { id } = await params;
-  const { supabase, userId } = await requireUser();
-
-  const [{ data: project }, { data: members }, { data: ideas }, { data: invites }] = await Promise.all([
-    supabase.from("projects").select("id, name, description").eq("id", id).maybeSingle(),
-    supabase.from("project_members").select("user_id, role, color, profiles(display_name)").eq("project_id", id),
-    supabase
-      .from("ideas")
-      .select("id, title, body, status, origin, author_id, created_at")
-      .eq("project_id", id)
-      .neq("status", "discarded")
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("project_invites")
-      .select("token, expires_at")
-      .eq("project_id", id)
-      .eq("revoked", false)
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1),
-  ]);
-
-  if (!project) notFound();
-
-  const people = new Map(
-    (members ?? []).map((m) => [
-      m.user_id,
-      {
-        name: (m.profiles as unknown as { display_name: string } | null)?.display_name ?? "Alguém",
-        color: m.color,
-        role: m.role,
-      },
-    ]),
-  );
-  const me = people.get(userId);
-  const isOrganizer = me?.role === "organizer";
-
+async function getInviteUrl(projectId: string) {
+  if (MOCK) return null;
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("project_invites")
+    .select("token")
+    .eq("project_id", projectId)
+    .eq("revoked", false)
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (!data?.[0]) return null;
   const h = await headers();
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-  const inviteUrl = invites?.[0] ? `${origin.replace(/\/$/, "")}/convite/${invites[0].token}` : null;
+  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  return `${origin.replace(/\/$/, "")}/convite/${data[0].token}`;
+}
+
+export default async function ProjectPage({ params, searchParams }: PageProps<"/p/[id]">) {
+  const { id } = await params;
+  const { filtro } = await searchParams;
+  const ctx = await getProjectContext(id);
+  const isOrganizer = ctx.me.role === "organizer";
+  const inviteUrl = isOrganizer ? await getInviteUrl(id) : null;
+  const people = Object.values(ctx.people);
+  const organizer = people.find((p) => p.role === "organizer");
+  const pendingTotal = ctx.pendingIdeas + ctx.pendingContributions;
+
+  const filter = FILTERS.some((f) => f.key === filtro) ? (filtro as string) : "todas";
+  const shown = ctx.ideas.filter((i) =>
+    filter === "aguardando" ? i.status === "pending" : filter === "aprovadas" ? i.status === "approved" : true,
+  );
+  const totalContribs = ctx.ideas.reduce((n, i) => n + i.contributions, 0);
+
+  const team = (
+    <div className="flex flex-col gap-4 rounded-[18px] bg-cartao p-5">
+      <h2 className="m-0 text-xl font-bold">Pessoas</h2>
+      <ul className="m-0 grid list-none gap-2.5 p-0">
+        {people.map((p) => (
+          <li key={p.id} className="flex items-center gap-2.5 text-sm">
+            <Avatar initials={p.initials} color={p.color} size={30} />
+            <span>
+              <strong className="font-semibold">{p.name}</strong>
+              {p.role === "organizer" && <span className="text-tinta-suave"> · organizadora</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {isOrganizer &&
+        (inviteUrl ? (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="convite" className="text-sm font-semibold">Link de convite (vale 14 dias)</label>
+            <input id="convite" readOnly value={inviteUrl} className="w-full rounded-[10px] border-[1.5px] border-[#C9C8D6] bg-fundo p-2.5 text-xs" />
+          </div>
+        ) : (
+          <form action={createInvite.bind(null, id)}>
+            <button className="min-h-11 rounded-xl border-[1.5px] border-tinta px-4 text-sm font-semibold">Gerar link de convite</button>
+          </form>
+        ))}
+    </div>
+  );
 
   return (
     <>
-      <Header name={me?.name ?? ""} color={me?.color ?? "#5B5BD6"} />
-      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-6 pb-16 md:grid-cols-[1fr_280px]">
-        <section>
-          <h1 className="text-4xl font-bold">{project.name}</h1>
-          {project.description && <p className="mt-2 text-tinta-suave">{project.description}</p>}
-
-          <form action={proposeIdea.bind(null, id)} className="mt-6 flex flex-col gap-3 rounded-2xl bg-cartao p-5">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Nova ideia</span>
-              <input name="title" required maxLength={200} placeholder="Em uma frase" className="h-11 rounded-xl border border-linha px-3" />
-            </label>
-            <textarea name="body" rows={3} placeholder="Detalhes (opcional)" aria-label="Detalhes" className="rounded-xl border border-linha p-3" />
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-tinta-suave">
-                {isOrganizer ? "Suas ideias entram aprovadas." : "Sua ideia vai para a fila da organizadora."}
-              </p>
-              <button className="h-11 rounded-xl bg-tinta px-5 font-medium text-white">Registrar</button>
-            </div>
-          </form>
-
-          <ul className="mt-6 grid gap-3">
-            {((ideas ?? []) as Idea[]).map((idea) => {
-              const author = people.get(idea.author_id);
-              const pending = idea.status === "pending";
-              const ai = idea.origin === "ai";
-              return (
-                <li
-                  key={idea.id}
-                  className={`rounded-2xl bg-cartao p-5 ${pending ? "border-2 border-dashed" : "border-l-4"}`}
-                  style={{ borderColor: ai ? "var(--color-ia)" : pending ? "var(--color-linha)" : author?.color }}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <h2 className="text-lg font-semibold">
-                      <Link href={`/p/${id}/i/${idea.id}`} className="hover:underline">{idea.title}</Link>
-                    </h2>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${
-                        pending ? "bg-ia-fundo text-tinta" : "bg-aprovado-fundo text-aprovado"
-                      }`}
-                    >
-                      {STATUS_LABEL[idea.status]}
-                    </span>
-                  </div>
-                  {idea.body && <p className="mt-1 whitespace-pre-wrap text-tinta-suave">{idea.body}</p>}
-                  <p className="mt-3 flex items-center gap-2 text-sm text-tinta-suave">
-                    <span aria-hidden className="size-2.5 rounded-full" style={{ background: author?.color }} />
-                    {ai ? `Sugestão da IA, pedida por ${author?.name}` : author?.name}
-                    {" · "}
-                    {new Date(idea.created_at).toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
-                  </p>
-                  {isOrganizer && pending && (
-                    <div className="mt-4 flex gap-2">
-                      <form action={setIdeaStatus.bind(null, id, idea.id, "approved")}>
-                        <button className="h-10 rounded-lg bg-aprovado px-4 text-sm font-medium text-white">Aprovar</button>
-                      </form>
-                      <form action={setIdeaStatus.bind(null, id, idea.id, "discarded")}>
-                        <button className="h-10 rounded-lg px-4 text-sm text-tinta-suave hover:bg-fundo">Descartar</button>
-                      </form>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-            {ideas?.length === 0 && (
-              <li className="rounded-2xl border border-dashed border-linha p-6 text-tinta-suave">
-                Nenhuma ideia ainda. Registre a primeira.
-              </li>
-            )}
-          </ul>
-        </section>
-
-        <aside className="flex flex-col gap-4">
-          <div className="rounded-2xl bg-cartao p-5">
-            <h2 className="mb-3 font-semibold">Pessoas</h2>
-            <ul className="grid gap-2">
-              {[...people.entries()].map(([uid, p]) => (
-                <li key={uid} className="flex items-center gap-2 text-sm">
-                  <span aria-hidden className="size-3 rounded-full" style={{ background: p.color }} />
-                  {p.name}
-                  {p.role === "organizer" && <span className="text-tinta-suave">· organizadora</span>}
-                </li>
-              ))}
-            </ul>
+      {/* Celular */}
+      <div className="flex flex-col gap-3.5 lg:hidden">
+        <MobileTop me={ctx.me} />
+        <div className="flex flex-col gap-3.5 px-5">
+          <div>
+            <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em]">{ctx.project.name}</h1>
+            <p className="mt-1.5 text-sm text-tinta-suave">
+              {plural(ctx.ideas.length, "ideia", "ideias")}, {plural(totalContribs, "contribuição", "contribuições")}, {plural(people.length, "pessoa", "pessoas")}
+            </p>
           </div>
-          {isOrganizer && (
-            <div className="rounded-2xl bg-cartao p-5">
-              <h2 className="mb-2 font-semibold">Convidar</h2>
-              {inviteUrl ? (
-                <>
-                  <p className="mb-2 text-sm text-tinta-suave">Envie este link. Vale por 14 dias.</p>
-                  <input readOnly value={inviteUrl} aria-label="Link de convite" className="w-full rounded-lg border border-linha p-2 text-xs" />
-                </>
-              ) : (
-                <form action={createInvite.bind(null, id)}>
-                  <button className="h-10 rounded-lg bg-tinta px-4 text-sm font-medium text-white">Gerar link de convite</button>
-                </form>
-              )}
-            </div>
+          {pendingTotal > 0 && (
+            <Link
+              href={`/p/${id}/aprovar`}
+              className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-[#D9A21B] bg-ia-fundo px-3.5 py-3 text-tinta no-underline"
+            >
+              <span className="grid size-[30px] shrink-0 place-items-center rounded-[9px] bg-ia"><SparkIcon size={16} /></span>
+              <span className="text-sm leading-snug">
+                <strong>{plural(pendingTotal, "item espera", "itens esperam")}</strong>{" "}
+                {isOrganizer ? "sua aprovação antes de entrar nas ideias." : `a aprovação de ${organizer?.name ?? "quem organiza"}.`}
+              </span>
+            </Link>
           )}
-        </aside>
+          <div role="group" aria-label="Filtrar ideias" className="flex gap-1.5">
+            {FILTERS.map((f) => (
+              <Link
+                key={f.key}
+                href={f.key === "todas" ? `/p/${id}` : `/p/${id}?filtro=${f.key}`}
+                aria-current={filter === f.key ? "true" : undefined}
+                className={`rounded-full px-3.5 py-2 text-sm font-semibold no-underline ${
+                  filter === f.key ? "bg-tinta text-white" : "border-[1.5px] border-[#C9C8D6] text-tinta"
+                }`}
+              >
+                {f.label}
+              </Link>
+            ))}
+          </div>
+          <div className="flex flex-col gap-2.5">
+            {shown.map((idea) => (
+              <IdeaCard key={idea.id} idea={idea} projectId={id} people={ctx.people} variant="mobile" />
+            ))}
+            {shown.length === 0 && (
+              <p className="rounded-2xl border border-dashed border-linha p-5 text-tinta-suave">Nenhuma ideia aqui ainda.</p>
+            )}
+          </div>
+          {team}
+        </div>
+        <Link
+          href={`/p/${id}/nova`}
+          className="fixed right-5 bottom-24 z-10 flex items-center gap-2 rounded-[18px] bg-tinta px-5 py-3.5 font-bold text-white no-underline shadow-[0_8px_20px_rgba(28,27,41,0.28)]"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F0B429" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          Nova ideia
+        </Link>
+      </div>
+
+      {/* Desktop */}
+      <main className="hidden max-w-[760px] flex-col gap-6 px-8 py-7 lg:flex">
+        <div className="flex flex-col gap-3">
+          <span className="self-start rounded-full bg-[#E3E8FC] px-2.5 py-1 text-[13px] font-semibold text-[#2B44A8]">
+            {plural(people.length, "pessoa tem", "pessoas têm")} acesso
+          </span>
+          <h1 className="m-0 text-[44px] leading-[1.05] font-extrabold tracking-[-0.025em]">{ctx.project.name}</h1>
+          <p className="m-0 text-tinta-suave">
+            {ctx.ideas.length === 0
+              ? "Comece registrando a primeira ideia na coluna ao lado."
+              : "Escolha uma ideia na coluna ao lado para ler, contribuir e ver o histórico."}
+          </p>
+        </div>
+        {isOrganizer && pendingTotal > 0 && (
+          <Link
+            href={`/p/${id}/aprovar`}
+            className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-[#D9A21B] bg-ia-fundo px-4 py-3.5 text-tinta no-underline"
+          >
+            <span className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-ia"><SparkIcon /></span>
+            <span><strong>{plural(pendingTotal, "item espera", "itens esperam")}</strong> sua aprovação.</span>
+          </Link>
+        )}
+        {team}
       </main>
     </>
   );

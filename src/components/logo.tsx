@@ -1,0 +1,37 @@
+export function BridgeIcon({ size = 30, ink = "#1C1B29" }: { size?: number; ink?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 30 30" aria-hidden="true">
+      <path d="M4 22C8 10 22 10 26 22" stroke={ink} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+      <path d="M2 24h26" stroke={ink} strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="4" cy="22" r="3.2" fill="#7C93F0" />
+      <circle cx="26" cy="22" r="3.2" fill="#F0B429" />
+    </svg>
+  );
+}
+
+export function Logo({ size = 30, ink = "#1C1B29", textSize = 24 }: { size?: number; ink?: string; textSize?: number }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <BridgeIcon size={size} ink={ink} />
+      <span className="font-display font-extrabold tracking-[-0.02em]" style={{ fontSize: textSize, color: ink }}>
+        travessia
+      </span>
+    </span>
+  );
+}
+
+export function SparkIcon({ size = 18, stroke = "#1C1B29" }: { size?: number; stroke?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />
+    </svg>
+  );
+}
+
+export function ChatIcon({ size = 18, stroke = "currentColor" }: { size?: number; stroke?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 5h16v11H9l-5 4z" />
+    </svg>
+  );
+}

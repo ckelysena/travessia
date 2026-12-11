@@ -1,0 +1,91 @@
+import Link from "next/link";
+import { Avatar } from "@/components/avatar";
+import { ChatIcon, Logo } from "@/components/logo";
+import { signOut } from "@/app/login/actions";
+import type { ProjectLink } from "@/lib/types";
+
+type Props = {
+  projects: ProjectLink[];
+  activeProjectId?: string;
+  me: { name: string; initials: string; color: string; roleLabel?: string };
+  pendingTotal?: number;
+};
+
+// Coluna escura do desktop: projetos, IA, fila de aprovação e quem está logado.
+export function Sidebar({ projects, activeProjectId, me, pendingTotal }: Props) {
+  return (
+    <nav
+      aria-label="Projetos"
+      className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col gap-7 overflow-y-auto bg-tinta px-5 py-7 text-[#E6E5EE] lg:flex"
+    >
+      <Link href="/" aria-label="Travessia, início" className="text-inherit no-underline">
+        <Logo ink="#E6E5EE" />
+      </Link>
+
+      <div className="flex flex-col gap-1">
+        <p className="mb-1.5 text-[13px] text-[#A9A7BD]">Seus projetos</p>
+        {projects.map((p) => {
+          const on = p.id === activeProjectId;
+          return (
+            <Link
+              key={p.id}
+              href={`/p/${p.id}`}
+              aria-current={on ? "page" : undefined}
+              className={`flex justify-between gap-2 rounded-[10px] px-3 py-2.5 no-underline ${
+                on ? "bg-[#2E2C45] font-semibold text-white" : "text-[#D6D4E3] hover:bg-[#25233A]"
+              }`}
+            >
+              <span className="truncate">{p.name}</span>
+              <span className={on ? "font-medium text-[#C9C7DA]" : "text-[#A9A7BD]"}>{p.ideas}</span>
+            </Link>
+          );
+        })}
+        <Link
+          href="/#novo-projeto"
+          className="mt-1.5 rounded-[10px] border-[1.5px] border-dashed border-[#57557A] px-3 py-2.5 text-[#D6D4E3] no-underline hover:bg-[#25233A]"
+        >
+          + Novo projeto
+        </Link>
+      </div>
+
+      {activeProjectId && (
+        <div className="flex flex-col gap-1">
+          <p className="mb-1.5 text-[13px] text-[#A9A7BD]">Sua IA</p>
+          <Link
+            href={`/p/${activeProjectId}/ia`}
+            className="flex items-center gap-2.5 rounded-[10px] border-[1.5px] border-[#57557A] px-3 py-2.5 font-semibold text-white no-underline hover:bg-[#25233A]"
+          >
+            <ChatIcon stroke="#F0B429" />
+            Conversar sobre o projeto
+          </Link>
+          <Link href="/minha-ia" className="px-3 py-2 text-sm text-[#D6D4E3] no-underline hover:text-white">
+            Minha IA (opcional)
+          </Link>
+        </div>
+      )}
+
+      {activeProjectId && (
+        <Link
+          href={`/p/${activeProjectId}/aprovar`}
+          className="flex items-center justify-between rounded-xl bg-ia p-3 font-bold text-tinta no-underline"
+        >
+          Fila de aprovação
+          <span className="grid h-[26px] min-w-[26px] place-items-center rounded-full bg-tinta px-1.5 text-[13px] text-ia">
+            {pendingTotal ?? 0}
+          </span>
+        </Link>
+      )}
+
+      <div className="mt-auto flex items-center gap-2.5 text-sm">
+        <Avatar initials={me.initials} color={me.color} />
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <strong className="truncate">{me.name}</strong>
+          {me.roleLabel && <span className="text-[#A9A7BD]">{me.roleLabel}</span>}
+        </span>
+        <form action={signOut}>
+          <button className="rounded-md px-2 py-1 text-xs text-[#A9A7BD] hover:bg-[#2E2C45] hover:text-white">Sair</button>
+        </form>
+      </div>
+    </nav>
+  );
+}

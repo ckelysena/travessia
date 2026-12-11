@@ -1,9 +1,26 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { cache } from "react";
+import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { initials } from "@/lib/format";
+import type {
+  HistoryEntry,
+  IdeaDetail,
+  IdeaSummary,
+  ItemOrigin,
+  ItemStatus,
+  Paragraph,
+  PendingContribution,
+  PendingIdea,
+  Person,
+  ProjectContext,
+  ProjectLink,
+} from "@/lib/types";
 
-export type ItemStatus = "pending" | "approved" | "discarded";
-export type ItemOrigin = "human" | "ai";
+export type { ItemStatus, ItemOrigin } from "@/lib/types";
+
+// Modo de demonstração, só em desenvolvimento, para ver as telas sem banco.
+export const MOCK = process.env.TRAVESSIA_MOCK === "1" && process.env.NODE_ENV !== "production";
 
 export async function requireUser() {
   const supabase = await createClient();
@@ -11,4 +28,210 @@ export async function requireUser() {
   const userId = data?.claims?.sub;
   if (!userId) redirect("/login");
   return { supabase, userId };
+}
+
+export const getMe = cache(async () => {
+  if (MOCK) return (await import("@/lib/mock")).mockMe();
+  const { supabase, userId } = await requireUser();
+  const { data } = await supabase.from("profiles").select("display_name, color").eq("id", userId).single();
+  const name = data?.display_name || "Você";
+  return { id: userId, name, initials: initials(name), color: data?.color ?? "#3B5BDB" };
+});
+
+export const getMyProjects = cache(async (): Promise<ProjectLink[]> => {
+  if (MOCK) return (await import("@/lib/mock")).mockProjects();
+  const { supabase, userId } = await requireUser();
+  const [{ data: memberships }, { data: ideaRows }] = await Promise.all([
+    supabase
+      .from("project_members")
+      .select("joined_at, projects(id, name)")
+      .eq("user_id", userId)
+      .order("joined_at", { ascending: true }),
+    supabase.from("ideas").select("project_id").neq("status", "discarded"),
+  ]);
+  const counts = new Map<string, number>();
+  for (const r of ideaRows ?? []) counts.set(r.project_id, (counts.get(r.project_id) ?? 0) + 1);
+  return (memberships ?? [])
+    .map((m) => m.projects as unknown as { id: string; name: string } | null)
+    .filter((p): p is { id: string; name: string } => !!p)
+    .map((p) => ({ id: p.id, name: p.name, ideas: counts.get(p.id) ?? 0 }));
+});
+
+function strandOf(parts: { authorId: string; len: number }[], people: Record<string, Person>, aiColor: string, aiIds: Set<string>) {
+  const by = new Map<string, number>();
+  for (const p of parts) {
+    const key = aiIds.has(p.authorId) ? "__ai" : p.authorId;
+    by.set(key, (by.get(key) ?? 0) + Math.max(p.len, 20));
+  }
+  return [...by.entries()].map(([k, w]) => ({ color: k === "__ai" ? aiColor : people[k]?.color ?? "#9A99AA", weight: w }));
+}
+
+export const getProjectContext = cache(async (projectId: string): Promise<ProjectContext> => {
+  if (MOCK) return (await import("@/lib/mock")).mockContext(projectId);
+  const { supabase, userId } = await requireUser();
+
+  const [{ data: project }, { data: members }, { data: ideas }, { data: contribs }, myProjects] = await Promise.all([
+    supabase.from("projects").select("id, name, description").eq("id", projectId).maybeSingle(),
+    supabase.from("project_members").select("user_id, role, color, profiles(display_name)").eq("project_id", projectId),
+    supabase
+      .from("ideas")
+      .select("id, title, body, status, origin, author_id, created_at")
+      .eq("project_id", projectId)
+      .neq("status", "discarded")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("contributions")
+      .select("idea_id, author_id, body, status, origin")
+      .eq("project_id", projectId)
+      .neq("status", "discarded"),
+    getMyProjects(),
+  ]);
+  if (!project) notFound();
+
+  const people: Record<string, Person> = {};
+  for (const m of members ?? []) {
+    const name = (m.profiles as unknown as { display_name: string } | null)?.display_name || "Alguém";
+    people[m.user_id] = { id: m.user_id, name, initials: initials(name), color: m.color, role: m.role };
+  }
+  const me = people[userId] ?? { id: userId, name: "Você", initials: "VC", color: "#5B5BD6", role: "member" as const };
+
+  const ideaList: IdeaSummary[] = (ideas ?? []).map((i) => {
+    const mine = (contribs ?? []).filter((c) => c.idea_id === i.id);
+    const approved = mine.filter((c) => c.status === "approved");
+    const aiIds = new Set<string>();
+    const parts = [{ authorId: i.origin === "ai" ? "__ai" : i.author_id, len: (i.title + i.body).length }];
+    if (i.origin === "ai") aiIds.add("__ai");
+    for (const c of approved) {
+      const id = c.origin === "ai" ? "__ai" : c.author_id;
+      if (c.origin === "ai") aiIds.add("__ai");
+      parts.push({ authorId: id, len: c.body.length });
+    }
+    return {
+      id: i.id,
+      title: i.title,
+      authorId: i.author_id,
+      status: i.status as ItemStatus,
+      origin: i.origin as ItemOrigin,
+      createdAt: i.created_at,
+      contributions: approved.length,
+      strand: strandOf(parts, people, "#B07A00", aiIds),
+    };
+  });
+
+  const pendingContribs = (contribs ?? []).filter((c) => c.status === "pending");
+  return {
+    project: { id: project.id, name: project.name, description: project.description ?? "" },
+    me,
+    people,
+    ideas: ideaList,
+    pendingIdeas: ideaList.filter((i) => i.status === "pending").length,
+    pendingContributions: pendingContribs.length,
+    pendingAi:
+      pendingContribs.filter((c) => c.origin === "ai").length +
+      ideaList.filter((i) => i.status === "pending" && i.origin === "ai").length,
+    myProjects,
+  };
+});
+
+export async function getIdeaDetail(projectId: string, ideaId: string): Promise<IdeaDetail> {
+  if (MOCK) return (await import("@/lib/mock")).mockIdea(ideaId);
+  const { supabase } = await requireUser();
+
+  const [{ data: idea }, { data: contribs }, { data: activity }] = await Promise.all([
+    supabase
+      .from("ideas")
+      .select("id, title, body, status, origin, author_id, created_at, updated_at")
+      .eq("id", ideaId)
+      .eq("project_id", projectId)
+      .maybeSingle(),
+    supabase
+      .from("contributions")
+      .select("id, body, status, origin, author_id, created_at, updated_at")
+      .eq("idea_id", ideaId)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("activity_log")
+      .select("id, action, actor_id, contribution_id, created_at")
+      .eq("idea_id", ideaId)
+      .order("created_at", { ascending: false })
+      .limit(40),
+  ]);
+  if (!idea) notFound();
+
+  const edited = (a: string, b: string) => new Date(b).getTime() - new Date(a).getTime() > 60_000;
+  const paragraphs: Paragraph[] = [];
+  if (idea.body) {
+    paragraphs.push({
+      key: idea.id,
+      authorId: idea.author_id,
+      when: idea.created_at,
+      text: idea.body,
+      ai: idea.origin === "ai",
+      edited: edited(idea.created_at, idea.updated_at),
+    });
+  }
+  const pending: PendingContribution[] = [];
+  for (const c of contribs ?? []) {
+    if (c.status === "approved") {
+      paragraphs.push({ key: c.id, authorId: c.author_id, when: c.created_at, text: c.body, ai: c.origin === "ai" });
+    } else if (c.status === "pending") {
+      pending.push({ id: c.id, ideaId, authorId: c.author_id, body: c.body, origin: c.origin, createdAt: c.created_at });
+    }
+  }
+  const contributors = new Set((contribs ?? []).filter((c) => c.status === "approved").map((c) => c.author_id));
+  contributors.delete(idea.author_id);
+
+  const history: HistoryEntry[] = (activity ?? []).map((a) => ({
+    id: a.id,
+    actorId: a.actor_id,
+    action: a.action,
+    onContribution: !!a.contribution_id,
+    createdAt: a.created_at,
+  }));
+
+  return {
+    id: idea.id,
+    title: idea.title,
+    body: idea.body,
+    status: idea.status,
+    origin: idea.origin,
+    authorId: idea.author_id,
+    createdAt: idea.created_at,
+    paragraphs,
+    pending,
+    history,
+    contributors: contributors.size,
+  };
+}
+
+export async function getApprovalQueue(projectId: string) {
+  if (MOCK) return (await import("@/lib/mock")).mockQueue();
+  const { supabase } = await requireUser();
+  const [{ data: ideas }, { data: contribs }] = await Promise.all([
+    supabase
+      .from("ideas")
+      .select("id, title, body, origin, author_id, created_at")
+      .eq("project_id", projectId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("contributions")
+      .select("id, idea_id, body, origin, author_id, created_at, ideas(title)")
+      .eq("project_id", projectId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true }),
+  ]);
+  const pendingIdeas: PendingIdea[] = (ideas ?? []).map((i) => ({
+    id: i.id, title: i.title, body: i.body, authorId: i.author_id, origin: i.origin, createdAt: i.created_at,
+  }));
+  const pendingContribs: PendingContribution[] = (contribs ?? []).map((c) => ({
+    id: c.id,
+    ideaId: c.idea_id,
+    ideaTitle: (c.ideas as unknown as { title: string } | null)?.title,
+    authorId: c.author_id,
+    body: c.body,
+    origin: c.origin,
+    createdAt: c.created_at,
+  }));
+  return { pendingIdeas, pendingContribs };
 }

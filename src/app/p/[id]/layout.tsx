@@ -1,0 +1,25 @@
+import { Sidebar } from "@/components/sidebar";
+import { IdeaColumn } from "@/components/idea-column";
+import { MobileNav } from "@/components/mobile-nav";
+import { getProjectContext } from "@/lib/data";
+
+export default async function ProjectLayout({ children, params }: LayoutProps<"/p/[id]">) {
+  const { id } = await params;
+  const ctx = await getProjectContext(id);
+  const isOrganizer = ctx.me.role === "organizer";
+  const pendingTotal = ctx.pendingIdeas + ctx.pendingContributions;
+
+  return (
+    <div className="flex min-h-dvh w-full">
+      <Sidebar
+        projects={ctx.myProjects}
+        activeProjectId={id}
+        me={{ ...ctx.me, roleLabel: isOrganizer ? "Organizadora do projeto" : "Colaboradora" }}
+        pendingTotal={pendingTotal}
+      />
+      <IdeaColumn project={ctx.project} ideas={ctx.ideas} people={ctx.people} />
+      <div className="min-w-0 flex-1 pb-24 lg:pb-0">{children}</div>
+      <MobileNav projectId={id} pending={isOrganizer ? pendingTotal : undefined} />
+    </div>
+  );
+}

@@ -1,195 +1,183 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { Header } from "@/components/header";
-import { requireUser, type ItemOrigin, type ItemStatus } from "@/lib/data";
+import { Avatar } from "@/components/avatar";
+import { AiRail } from "@/components/ai-rail";
 import { contribute, editIdea, setContributionStatus, setIdeaStatus } from "@/app/actions";
-
-type Contribution = {
-  id: string;
-  body: string;
-  kind: "comment" | "suggestion";
-  status: ItemStatus;
-  origin: ItemOrigin;
-  author_id: string;
-  created_at: string;
-};
-
-type Activity = {
-  id: number;
-  action: string;
-  actor_id: string | null;
-  contribution_id: string | null;
-  created_at: string;
-};
-
-const ACTION_LABEL: Record<string, string> = {
-  created: "criou",
-  edited: "editou",
-  approved: "aprovou",
-  discarded: "descartou",
-  reopened: "reabriu",
-};
-
-const fmt = (d: string) =>
-  new Date(d).toLocaleString("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+import { getIdeaDetail, getProjectContext } from "@/lib/data";
+import { ACTION_LABEL, AI_COLOR, longDate, plural, shortDate, STATUS_LABEL } from "@/lib/format";
 
 export default async function IdeaPage({ params }: PageProps<"/p/[id]/i/[ideaId]">) {
   const { id, ideaId } = await params;
-  const { supabase, userId } = await requireUser();
+  const [ctx, idea] = await Promise.all([getProjectContext(id), getIdeaDetail(id, ideaId)]);
+  const people = ctx.people;
+  const isOrganizer = ctx.me.role === "organizer";
+  const organizer = Object.values(people).find((p) => p.role === "organizer");
+  const author = people[idea.authorId];
+  const humanPending = idea.pending.filter((c) => c.origin === "human");
+  const aiPending = idea.pending.filter((c) => c.origin === "ai");
+  const name = (uid: string | null) => (uid && people[uid]?.name) || "Alguém";
+  const color = (uid: string | null, ai = false) => (ai ? AI_COLOR : (uid && people[uid]?.color) || "#9A99AA");
 
-  const [{ data: idea }, { data: members }, { data: contributions }, { data: activity }] = await Promise.all([
-    supabase
-      .from("ideas")
-      .select("id, title, body, status, origin, author_id, created_at, projects(name)")
-      .eq("id", ideaId)
-      .eq("project_id", id)
-      .maybeSingle(),
-    supabase.from("project_members").select("user_id, role, color, profiles(display_name)").eq("project_id", id),
-    supabase
-      .from("contributions")
-      .select("id, body, kind, status, origin, author_id, created_at")
-      .eq("idea_id", ideaId)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("activity_log")
-      .select("id, action, actor_id, contribution_id, created_at")
-      .eq("idea_id", ideaId)
-      .order("created_at", { ascending: false })
-      .limit(50),
-  ]);
-
-  if (!idea) notFound();
-
-  const people = new Map(
-    (members ?? []).map((m) => [
-      m.user_id,
-      {
-        name: (m.profiles as unknown as { display_name: string } | null)?.display_name ?? "Alguém",
-        color: m.color,
-        role: m.role,
-      },
-    ]),
-  );
-  const me = people.get(userId);
-  const isOrganizer = me?.role === "organizer";
-  const author = people.get(idea.author_id);
-  const projectName = (idea.projects as unknown as { name: string } | null)?.name ?? "Projeto";
-  const visible = ((contributions ?? []) as Contribution[]).filter((c) => c.status !== "discarded");
+  const authorsInText = new Set(idea.paragraphs.map((p) => p.authorId));
 
   return (
-    <>
-      <Header name={me?.name ?? ""} color={me?.color ?? "#5B5BD6"} />
-      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-6 pb-16 md:grid-cols-[1fr_300px]">
-        <section>
-          <Link href={`/p/${id}`} className="text-sm text-tinta-suave hover:underline">← {projectName}</Link>
+    <div className="flex min-h-dvh flex-col xl:flex-row">
+      <main className="flex min-w-0 flex-1 flex-col gap-6 px-5 pt-4 pb-10 lg:px-8 lg:pt-7">
+        <div className="flex items-center justify-between gap-3">
+          <Link href={`/p/${id}`} className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-tinta no-underline lg:hidden">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+            {ctx.project.name}
+          </Link>
+          <span className="ml-auto hidden text-sm text-tinta-suave lg:inline">
+            {plural(Object.keys(people).length, "pessoa da equipe tem", "pessoas da equipe têm")} acesso
+          </span>
+        </div>
 
-          <article
-            className={`mt-3 rounded-2xl bg-cartao p-6 ${idea.status === "pending" ? "border-2 border-dashed" : "border-l-4"}`}
-            style={{ borderColor: idea.origin === "ai" ? "var(--color-ia)" : idea.status === "pending" ? "var(--color-linha)" : author?.color }}
+        <header className="flex max-w-[720px] flex-col gap-3">
+          <span
+            className={`self-start rounded-full px-2.5 py-1 text-[13px] font-semibold ${
+              idea.status === "approved" ? "bg-aprovado-fundo text-aprovado" : idea.status === "pending" ? "bg-ia-fundo text-[#7A5B00]" : "bg-[#E1E0EA] text-tinta-suave"
+            }`}
           >
-            <h1 className="text-3xl font-bold">{idea.title}</h1>
-            {idea.body && <p className="mt-3 whitespace-pre-wrap">{idea.body}</p>}
-            <p className="mt-4 flex items-center gap-2 text-sm text-tinta-suave">
-              <span aria-hidden className="size-2.5 rounded-full" style={{ background: author?.color }} />
-              {idea.origin === "ai" ? `Sugestão da IA, pedida por ${author?.name}` : author?.name} · {fmt(idea.created_at)}
-            </p>
-
-            {isOrganizer && (
-              <details className="mt-4">
-                <summary className="cursor-pointer text-sm font-medium">Editar ou decidir</summary>
-                <form action={editIdea.bind(null, id, ideaId)} className="mt-3 flex flex-col gap-2">
-                  <input name="title" defaultValue={idea.title} required aria-label="Título" className="h-10 rounded-lg border border-linha px-3" />
-                  <textarea name="body" defaultValue={idea.body} rows={4} aria-label="Detalhes" className="rounded-lg border border-linha p-3" />
-                  <button className="h-10 self-start rounded-lg bg-tinta px-4 text-sm font-medium text-white">Salvar edição</button>
+            {STATUS_LABEL[idea.status]}
+          </span>
+          <h1 className="m-0 text-[30px] leading-[1.08] font-extrabold tracking-[-0.025em] lg:text-[44px] lg:leading-[1.05]">{idea.title}</h1>
+          <p className="m-0 text-tinta-suave">
+            Criada por <strong className="text-tinta">{idea.origin === "ai" ? `IA, a pedido de ${name(idea.authorId)}` : author?.name ?? "Alguém"}</strong> em{" "}
+            {longDate(idea.createdAt)}.{" "}
+            {idea.contributors > 0 && `Recebeu contribuições de ${plural(idea.contributors, "pessoa", "pessoas")}.`}
+          </p>
+          <span className="flex items-center gap-2.5 lg:hidden" aria-hidden="true">
+            <span className="flex">
+              {[...authorsInText].map((uid, i) => (
+                <span key={uid} className={`inline-flex rounded-full ${i ? "-ml-1.5" : ""}`} style={{ boxShadow: "0 0 0 2px #EDEDF2" }}>
+                  <Avatar initials={people[uid]?.initials ?? "?"} color={color(uid)} size={30} />
+                </span>
+              ))}
+            </span>
+          </span>
+          {isOrganizer && (
+            <div className="flex flex-wrap gap-2.5">
+              {idea.status !== "approved" && (
+                <form action={setIdeaStatus.bind(null, id, ideaId, "approved")}>
+                  <button className="min-h-11 rounded-xl bg-aprovado px-[18px] text-[15px] font-semibold text-white">Aprovar ideia</button>
                 </form>
-                <div className="mt-3 flex gap-2">
-                  {idea.status !== "approved" && (
-                    <form action={setIdeaStatus.bind(null, id, ideaId, "approved")}>
-                      <button className="h-10 rounded-lg bg-aprovado px-4 text-sm font-medium text-white">Aprovar</button>
-                    </form>
-                  )}
-                  {idea.status !== "discarded" && (
-                    <form action={setIdeaStatus.bind(null, id, ideaId, "discarded")}>
-                      <button className="h-10 rounded-lg px-4 text-sm text-tinta-suave hover:bg-fundo">Descartar</button>
-                    </form>
-                  )}
-                </div>
+              )}
+              <details className="group">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-xl border-[1.5px] border-tinta px-[18px] text-[15px] font-semibold">
+                  Editar e completar
+                </summary>
+                <form action={editIdea.bind(null, id, ideaId)} className="mt-3 flex w-[min(640px,85vw)] flex-col gap-2 rounded-2xl bg-cartao p-4">
+                  <label className="flex flex-col gap-1 text-sm font-semibold">
+                    Título
+                    <input name="title" defaultValue={idea.title} required className="h-11 rounded-xl border-[1.5px] border-[#C9C8D6] px-3 font-normal" />
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm font-semibold">
+                    Texto de abertura
+                    <textarea name="body" defaultValue={idea.body} rows={4} className="rounded-xl border-[1.5px] border-[#C9C8D6] p-3 font-normal" />
+                  </label>
+                  <button className="min-h-11 self-start rounded-xl bg-tinta px-5 font-semibold text-white">Salvar</button>
+                </form>
               </details>
-            )}
-          </article>
+              {idea.status !== "discarded" && (
+                <form action={setIdeaStatus.bind(null, id, ideaId, "discarded")}>
+                  <button className="min-h-11 rounded-xl px-4 text-[15px] text-tinta-suave hover:bg-[#E1E0EA]">Descartar</button>
+                </form>
+              )}
+            </div>
+          )}
+        </header>
 
-          <h2 className="mt-8 mb-3 text-xl font-semibold">Contribuições</h2>
-          <ul className="grid gap-3">
-            {visible.map((c) => {
-              const who = people.get(c.author_id);
-              const pending = c.status === "pending";
-              return (
-                <li
-                  key={c.id}
-                  className={`rounded-2xl bg-cartao p-4 ${pending ? "border-2 border-dashed" : "border-l-4"}`}
-                  style={{ borderColor: c.origin === "ai" ? "var(--color-ia)" : pending ? "var(--color-linha)" : who?.color }}
-                >
-                  <p className="whitespace-pre-wrap">{c.body}</p>
-                  <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-tinta-suave">
-                    <span aria-hidden className="size-2.5 rounded-full" style={{ background: who?.color }} />
-                    {c.origin === "ai" ? `IA, pedida por ${who?.name}` : who?.name}
-                    {" · "}{c.kind === "comment" ? "comentário" : "sugestão"}
-                    {" · "}{fmt(c.created_at)}
-                    {pending && <span className="rounded-full bg-ia-fundo px-2 py-0.5 text-xs text-tinta">aguardando aprovação</span>}
-                  </p>
-                  {isOrganizer && pending && (
-                    <div className="mt-3 flex gap-2">
-                      <form action={setContributionStatus.bind(null, id, ideaId, c.id, "approved")}>
-                        <button className="h-9 rounded-lg bg-aprovado px-3 text-sm font-medium text-white">Aprovar</button>
-                      </form>
-                      <form action={setContributionStatus.bind(null, id, ideaId, c.id, "discarded")}>
-                        <button className="h-9 rounded-lg px-3 text-sm text-tinta-suave hover:bg-fundo">Descartar</button>
-                      </form>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-            {visible.length === 0 && (
-              <li className="rounded-2xl border border-dashed border-linha p-5 text-tinta-suave">Ninguém contribuiu ainda.</li>
-            )}
-          </ul>
+        <article aria-label="Texto da ideia" className="flex max-w-[720px] flex-col gap-1 rounded-[18px] bg-cartao px-4 py-2 lg:px-[22px]">
+          {idea.paragraphs.map((p) => (
+            <div key={p.key} className="flex flex-col gap-1.5 py-3">
+              <div className="flex items-baseline gap-2 border-l-4 pl-3" style={{ borderColor: color(p.authorId, p.ai) }}>
+                <strong className="text-[13px] leading-tight">{p.ai ? "Sugestão da IA" : name(p.authorId)}</strong>
+                <span className="text-xs leading-tight text-tinta-suave">
+                  {shortDate(p.when)}
+                  {p.edited ? ", editado" : ""}
+                </span>
+              </div>
+              <p className="m-0 max-w-[62ch] pl-4 text-base leading-relaxed whitespace-pre-wrap">{p.text}</p>
+            </div>
+          ))}
+          {idea.paragraphs.length === 0 && (
+            <p className="py-4 text-tinta-suave">Esta ideia ainda não tem texto. Contribua com o primeiro trecho abaixo.</p>
+          )}
+        </article>
 
-          <form action={contribute.bind(null, id, ideaId)} className="mt-4 flex flex-col gap-3 rounded-2xl bg-cartao p-5">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Sua contribuição</span>
-              <textarea name="body" required rows={3} maxLength={5000} className="rounded-xl border border-linha p-3" />
-            </label>
+        {humanPending.length > 0 && (
+          <section aria-label="Contribuições aguardando aprovação" className="flex max-w-[720px] flex-col gap-2.5">
+            <h2 className="m-0 text-xl font-bold">Aguardando aprovação</h2>
+            {humanPending.map((c) => (
+              <div key={c.id} className="flex flex-col gap-2 rounded-[14px] border-2 border-dashed border-[#C9C8D6] bg-cartao p-4">
+                <span className="flex items-center gap-2 text-[13px] text-tinta-suave">
+                  <span className="size-2.5 rounded-full" style={{ background: color(c.authorId) }} aria-hidden="true" />
+                  <strong className="text-tinta">{name(c.authorId)}</strong> em {shortDate(c.createdAt)}
+                </span>
+                <p className="m-0 whitespace-pre-wrap">{c.body}</p>
+                {isOrganizer ? (
+                  <div className="flex flex-wrap gap-2">
+                    <form action={setContributionStatus.bind(null, id, c.id, "approved")}>
+                      <button className="min-h-10 rounded-[10px] bg-aprovado px-3.5 text-sm font-semibold text-white">Aprovar e adicionar</button>
+                    </form>
+                    <form action={setContributionStatus.bind(null, id, c.id, "discarded")}>
+                      <button className="min-h-10 rounded-[10px] border-[1.5px] border-tinta px-3.5 text-sm font-semibold">Descartar</button>
+                    </form>
+                  </div>
+                ) : (
+                  <span className="text-[13px] font-semibold text-tinta-suave">Aguardando aprovação de {organizer?.name ?? "quem organiza"}</span>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+
+        <section aria-label="Contribuir" className="max-w-[720px]">
+          <form action={contribute.bind(null, id, ideaId)} className="flex flex-col gap-2.5">
+            <label htmlFor="contrib" className="font-semibold">Contribuir com esta ideia</label>
+            <textarea
+              id="contrib"
+              name="body"
+              required
+              rows={3}
+              maxLength={5000}
+              placeholder="Complete, questione ou proponha um caminho diferente."
+              className="w-full resize-y rounded-[14px] border-[1.5px] border-[#C9C8D6] bg-cartao px-4 py-3.5 text-[15px]"
+            />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <fieldset className="flex gap-4 text-sm">
-                <legend className="sr-only">Tipo</legend>
-                <label className="flex items-center gap-1.5"><input type="radio" name="kind" value="suggestion" defaultChecked /> Sugestão</label>
-                <label className="flex items-center gap-1.5"><input type="radio" name="kind" value="comment" /> Comentário</label>
-              </fieldset>
-              <button className="h-11 rounded-xl bg-tinta px-5 font-medium text-white">Enviar</button>
+              <span className="text-[13px] text-tinta-suave">
+                {isOrganizer
+                  ? "Sua contribuição entra direto, com seu nome e a data."
+                  : `Fica registrada com seu nome e a data, e entra no texto quando ${organizer?.name ?? "a organizadora"} aprovar.`}
+              </span>
+              <button className="min-h-11 rounded-xl bg-tinta px-5 text-[15px] font-semibold text-white">Enviar contribuição</button>
             </div>
           </form>
         </section>
 
-        <aside className="rounded-2xl bg-cartao p-5 md:self-start">
-          <h2 className="mb-3 font-semibold">Histórico</h2>
-          <ol className="grid gap-3">
-            {((activity ?? []) as Activity[]).map((a) => {
-              const who = a.actor_id ? people.get(a.actor_id) : undefined;
-              return (
-                <li key={a.id} className="flex gap-2 text-sm">
-                  <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: who?.color ?? "#999" }} />
-                  <span>
-                    <strong className="font-medium">{who?.name ?? "Alguém"}</strong>{" "}
-                    {ACTION_LABEL[a.action] ?? a.action} {a.contribution_id ? "uma contribuição" : "a ideia"}
-                    <span className="block text-tinta-suave">{fmt(a.created_at)}</span>
-                  </span>
-                </li>
-              );
-            })}
+        <section aria-label="Histórico" className="max-w-[720px]">
+          <h2 className="m-0 mb-3 text-xl font-bold">Histórico da ideia</h2>
+          <ol className="m-0 flex list-none flex-col p-0">
+            {idea.history.map((h) => (
+              <li key={h.id} className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-start gap-3.5 border-b border-[#DCDBE5] py-2">
+                <span className="mt-1.5 size-2.5 rounded-full" style={{ background: color(h.actorId) }} aria-hidden="true" />
+                <span>
+                  <strong>{name(h.actorId)}</strong> {(ACTION_LABEL[h.action] ?? [h.action, h.action])[h.onContribution ? 1 : 0]}
+                </span>
+                <span className="text-[13px] text-tinta-suave">{shortDate(h.createdAt)}</span>
+              </li>
+            ))}
           </ol>
-        </aside>
+        </section>
       </main>
-    </>
+
+      <AiRail
+        projectId={id}
+        suggestions={aiPending}
+        isOrganizer={isOrganizer}
+        organizer={organizer}
+        className="border-t border-[#EBDDB0] xl:w-[330px] xl:shrink-0 xl:border-t-0 xl:border-l"
+      />
+    </div>
   );
 }

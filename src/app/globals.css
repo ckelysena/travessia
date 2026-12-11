@@ -3,7 +3,7 @@
 @theme inline {
   --color-fundo: #EDEDF2;
   --color-tinta: #1C1B29;
-  --color-tinta-suave: #5A5970;
+  --color-tinta-suave: #5B5A6E;
   --color-cartao: #FFFFFF;
   --color-linha: #D8D8E2;
   --color-ia: #F0B429;
@@ -15,13 +15,26 @@
   --font-sans: var(--font-figtree);
 }
 
-body {
-  background: var(--color-fundo);
-  color: var(--color-tinta);
-  font-family: var(--font-figtree), system-ui, sans-serif;
-}
+@layer base {
+  body {
+    background: var(--color-fundo);
+    color: var(--color-tinta);
+    font-family: var(--font-figtree), system-ui, sans-serif;
+  }
 
-h1, h2, h3 {
-  font-family: var(--font-bricolage), system-ui, sans-serif;
-  letter-spacing: -0.01em;
+  h1, h2, h3 {
+    font-family: var(--font-bricolage), system-ui, sans-serif;
+    letter-spacing: -0.015em;
+  }
+
+  body { font-size: 15px; line-height: 1.5; }
+
+  a { color: #3B5BDB; }
+
+  :where(button, a, input, textarea, summary):focus-visible {
+    outline: 3px solid #3B5BDB;
+    outline-offset: 2px;
+  }
+
+  button { cursor: pointer; font: inherit; }
 }

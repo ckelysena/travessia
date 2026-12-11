@@ -1,66 +1,59 @@
 import Link from "next/link";
-import { Header } from "@/components/header";
-import { requireUser } from "@/lib/data";
+import { Sidebar } from "@/components/sidebar";
+import { MobileNav } from "@/components/mobile-nav";
+import { MobileTop } from "@/components/mobile-top";
+import { getMe, getMyProjects } from "@/lib/data";
+import { plural } from "@/lib/format";
 import { createProject } from "./actions";
 
 export default async function Home() {
-  const { supabase, userId } = await requireUser();
-
-  const [{ data: profile }, { data: memberships }] = await Promise.all([
-    supabase.from("profiles").select("display_name, color").eq("id", userId).single(),
-    supabase
-      .from("project_members")
-      .select("role, color, projects(id, name, description)")
-      .eq("user_id", userId)
-      .order("joined_at", { ascending: false }),
-  ]);
+  const [me, projects] = await Promise.all([getMe(), getMyProjects()]);
 
   return (
-    <>
-      <Header name={profile?.display_name ?? ""} color={profile?.color ?? "#5B5BD6"} />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 pb-16">
-        <h1 className="mb-6 text-4xl font-bold">Seus projetos</h1>
+    <div className="flex min-h-dvh w-full">
+      <Sidebar projects={projects} me={me} />
+      <div className="min-w-0 flex-1 pb-24 lg:pb-0">
+        <MobileTop me={me} />
+        <main className="flex max-w-[760px] flex-col gap-6 px-5 pt-6 pb-10 lg:px-8 lg:pt-7">
+          <div>
+            <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Seus projetos</h1>
+            <p className="mt-1.5 text-tinta-suave">Olá, {me.name.split(" ")[0]}. Escolha um projeto ou crie um novo.</p>
+          </div>
 
-        <ul className="mb-10 grid gap-3">
-          {(memberships ?? []).map((m) => {
-            const p = m.projects as unknown as { id: string; name: string; description: string } | null;
-            if (!p) return null;
-            return (
+          <ul className="m-0 grid list-none gap-2.5 p-0">
+            {projects.map((p) => (
               <li key={p.id}>
-                <Link href={`/p/${p.id}`} className="block rounded-2xl bg-cartao p-5 hover:shadow-sm">
-                  <span className="flex items-center justify-between">
-                    <span className="font-display text-xl font-semibold">{p.name}</span>
-                    {m.role === "organizer" && (
-                      <span className="rounded-full bg-fundo px-2.5 py-1 text-xs">Você organiza</span>
-                    )}
-                  </span>
-                  {p.description && <span className="mt-1 block text-tinta-suave">{p.description}</span>}
+                <Link href={`/p/${p.id}`} className="flex items-center justify-between gap-3 rounded-2xl bg-cartao px-4 py-4 text-tinta no-underline hover:ring-2 hover:ring-tinta">
+                  <strong className="font-display text-xl">{p.name}</strong>
+                  <span className="shrink-0 text-sm text-tinta-suave">{plural(p.ideas, "ideia", "ideias")}</span>
                 </Link>
               </li>
-            );
-          })}
-          {memberships?.length === 0 && (
-            <li className="rounded-2xl border border-dashed border-linha p-6 text-tinta-suave">
-              Você ainda não participa de nenhum projeto. Crie o primeiro abaixo ou abra um convite.
-            </li>
-          )}
-        </ul>
+            ))}
+            {projects.length === 0 && (
+              <li className="rounded-2xl border border-dashed border-linha p-5 text-tinta-suave">
+                Você ainda não participa de nenhum projeto. Crie o primeiro abaixo ou abra o link de convite que recebeu.
+              </li>
+            )}
+          </ul>
 
-        <section className="rounded-2xl bg-cartao p-6">
-          <h2 className="mb-4 text-xl font-semibold">Novo projeto</h2>
-          <form action={createProject} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Nome</span>
-              <input name="name" required maxLength={120} className="h-11 rounded-xl border border-linha px-3" />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Do que se trata (opcional)</span>
-              <textarea name="description" rows={2} className="rounded-xl border border-linha p-3" />
-            </label>
-            <button className="h-11 self-start rounded-xl bg-tinta px-5 font-medium text-white">Criar projeto</button>
-          </form>
-        </section>
-      </main>
-    </>
+          <section id="novo-projeto" className="scroll-mt-6 rounded-[18px] bg-cartao p-5">
+            <h2 className="m-0 mb-4 text-xl font-bold">Novo projeto</h2>
+            <form action={createProject} className="flex flex-col gap-3.5">
+              <label className="flex flex-col gap-1.5 font-semibold">
+                Nome
+                <input name="name" required maxLength={120} className="h-12 rounded-xl border-[1.5px] border-[#C9C8D6] px-3.5 font-normal" />
+              </label>
+              <label className="flex flex-col gap-1.5 font-semibold">
+                Do que se trata (opcional)
+                <textarea name="description" rows={2} className="rounded-xl border-[1.5px] border-[#C9C8D6] px-3.5 py-3 font-normal" />
+              </label>
+              <p className="m-0 text-[13px] text-tinta-suave">Quem cria o projeto é a organizadora: só ela aprova, edita ou descarta ideias e sugestões.</p>
+              <button className="min-h-11 self-start rounded-xl bg-tinta px-5 font-semibold text-white">Criar projeto</button>
+            </form>
+          </section>
+        </main>
+      </div>
+      <MobileNav />
+    </div>
   );
 }
