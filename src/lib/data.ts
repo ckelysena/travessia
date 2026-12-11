@@ -246,15 +246,15 @@ export async function getProjectEvents(projectId: string): Promise<ProjectEvent[
     .from("activity_log")
     .select("id, action, actor_id, before, after, idea_id, created_at")
     .eq("project_id", projectId)
-    .in("action", ["deleted", "moved", "moved_out"])
+    .in("action", ["deleted", "moved", "moved_out", "tool_deleted"])
     .order("created_at", { ascending: false })
     .limit(15);
   return (data ?? [])
     .filter((e) => e.action !== "deleted" || !e.idea_id) // só ideias inteiras apagadas
     .map((e) => {
-      const b = (e.before ?? {}) as { title?: string; body?: string };
+      const b = (e.before ?? {}) as { title?: string; body?: string; name?: string };
       const a = (e.after ?? {}) as { title?: string };
-      return { id: e.id, actorId: e.actor_id, action: e.action, title: b.title ?? a.title ?? b.body ?? "", createdAt: e.created_at };
+      return { id: e.id, actorId: e.actor_id, action: e.action, title: b.title ?? a.title ?? b.name ?? b.body ?? "", createdAt: e.created_at };
     });
 }
 
@@ -286,4 +286,27 @@ export async function getPeopleToChoose(): Promise<{ id: string; name: string }[
   const { data: list } = await createAdminClient().auth.admin.listUsers({ perPage: 1000 });
   const banned = new Set((list?.users ?? []).filter((u) => u.banned_until && new Date(u.banned_until) > new Date()).map((u) => u.id));
   return (data ?? []).filter((p) => !banned.has(p.id)).map((p) => ({ id: p.id, name: p.display_name || "Sem nome" }));
+}
+
+// Ferramentas do projeto (partes técnicas). Descartadas ficam fora.
+export async function getTools(projectId: string): Promise<import("@/lib/types").Tool[]> {
+  if (MOCK) return (await import("@/lib/mock")).mockTools();
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("tools")
+    .select("id, name, category, description, link, status, origin, author_id, created_at")
+    .eq("project_id", projectId)
+    .neq("status", "discarded")
+    .order("created_at");
+  return (data ?? []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    category: t.category,
+    description: t.description,
+    link: t.link,
+    status: t.status,
+    origin: t.origin,
+    authorId: t.author_id,
+    createdAt: t.created_at,
+  }));
 }

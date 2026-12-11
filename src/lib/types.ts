@@ -85,3 +85,15 @@ export type PendingIdea = {
   origin: ItemOrigin;
   createdAt: string;
 };
+
+export type Tool = {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  link: string;
+  status: ItemStatus;
+  origin: ItemOrigin;
+  authorId: string;
+  createdAt: string;
+};

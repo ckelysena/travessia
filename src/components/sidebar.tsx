@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
-import { ChatIcon, Logo } from "@/components/logo";
+import { ChatIcon, ToolIcon, Logo } from "@/components/logo";
 import { signOut } from "@/app/login/actions";
 import type { ProjectLink } from "@/lib/types";
 
@@ -48,6 +48,16 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin }
           + Novo projeto
         </Link>
       </div>
+
+      {activeProjectId && (
+        <Link
+          href={`/p/${activeProjectId}/ferramentas`}
+          className="flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 font-semibold text-[#D6D4E3] no-underline hover:bg-[#25233A] hover:text-white"
+        >
+          <ToolIcon />
+          Ferramentas
+        </Link>
+      )}
 
       {activeProjectId && (
         <div className="flex flex-col gap-1">

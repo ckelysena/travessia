@@ -7,7 +7,7 @@ const MAX_CHARS = 60_000;
 // Monta o texto que vai para a IA: objetivo do projeto, ideias e contribuições
 // aprovadas, sempre com o nome de quem escreveu. Respeita a RLS de quem pergunta.
 export async function buildProjectContext(supabase: SupabaseClient, projectId: string) {
-  const [{ data: project }, { data: members }, { data: ideas }, { data: contribs }] = await Promise.all([
+  const [{ data: project }, { data: members }, { data: ideas }, { data: contribs }, { data: tools }] = await Promise.all([
     supabase.from("projects").select("name, description").eq("id", projectId).maybeSingle(),
     supabase.from("project_members").select("user_id, role, profiles(display_name)").eq("project_id", projectId),
     supabase
@@ -19,6 +19,12 @@ export async function buildProjectContext(supabase: SupabaseClient, projectId: s
     supabase
       .from("contributions")
       .select("idea_id, body, author_id, origin, created_at")
+      .eq("project_id", projectId)
+      .eq("status", "approved")
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("tools")
+      .select("name, category, description, link, author_id, origin")
       .eq("project_id", projectId)
       .eq("status", "approved")
       .order("created_at", { ascending: true }),
@@ -46,6 +52,14 @@ export async function buildProjectContext(supabase: SupabaseClient, projectId: s
     }
     lines.push("");
   }
+  if (tools && tools.length > 0) {
+    lines.push("# Ferramentas (partes técnicas aprovadas)");
+    for (const t of tools) {
+      const extra = [t.category, t.description, t.link].filter(Boolean).join(" · ");
+      lines.push(`- ${t.name}${extra ? `: ${extra}` : ""} (registrada por ${who(t.author_id, t.origin)})`);
+    }
+    lines.push("");
+  }
   let text = lines.filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
   if (text.length > MAX_CHARS) text = text.slice(0, MAX_CHARS) + "\n[…contexto cortado por tamanho]";
 
@@ -53,7 +67,7 @@ export async function buildProjectContext(supabase: SupabaseClient, projectId: s
     text,
     projectName: project.name,
     ideas: (ideas ?? []).map((i) => ({ id: i.id, title: i.title })),
-    stats: { ideas: ideas?.length ?? 0, contributions: contribs?.length ?? 0, people: members?.length ?? 0 },
+    stats: { tools: tools?.length ?? 0, ideas: ideas?.length ?? 0, contributions: contribs?.length ?? 0, people: members?.length ?? 0 },
     organizerName: organizer ?? "quem organiza",
   };
 }

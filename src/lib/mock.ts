@@ -94,3 +94,12 @@ export function mockAdmin() {
     ],
   };
 }
+
+export function mockTools(): import("@/lib/types").Tool[] {
+  return [
+    { id: "t1", name: "Supabase", category: "Banco de dados", description: "Guardar clientes, etapas do onboarding e o progresso de cada um.", link: "https://supabase.com", status: "approved", origin: "human", authorId: "ma", createdAt: "2026-12-03T12:00:00Z" },
+    { id: "t2", name: "WhatsApp Business API", category: "Integração", description: "Mandar o lembrete de cada etapa no WhatsApp do cliente.", link: "", status: "approved", origin: "human", authorId: "dr", createdAt: "2026-12-04T12:00:00Z" },
+    { id: "t3", name: "Loom", category: "Vídeo", description: "Gravar o vídeo de boas-vindas e os tutoriais curtos.", link: "https://loom.com", status: "pending", origin: "human", authorId: "cm", createdAt: "2026-12-09T12:00:00Z" },
+    { id: "t4", name: "Painel de métricas", category: "Relatórios", description: "Ver quantos clientes chegam ao primeiro resultado na primeira semana.", link: "", status: "approved", origin: "human", authorId: "jp", createdAt: "2026-12-06T12:00:00Z" },
+  ];
+}

@@ -132,3 +132,54 @@ export async function sendAiSuggestion(projectId: string, _prev: SuggestionState
   refresh(projectId);
   return { ok: true, message: "Na fila de aprovação. Enviada por você, com a conversa como origem." };
 }
+
+// ---------- Ferramentas ----------
+function toolFields(formData: FormData) {
+  const name = String(formData.get("name") ?? "").trim().slice(0, 120);
+  const category = String(formData.get("category") ?? "").trim().slice(0, 60);
+  const description = String(formData.get("description") ?? "").trim().slice(0, 4000);
+  let link = String(formData.get("link") ?? "").trim().slice(0, 500);
+  if (link && !/^https?:\/\//i.test(link)) link = `https://${link}`;
+  try {
+    if (link) new URL(link);
+  } catch {
+    link = "";
+  }
+  return { name, category, description, link };
+}
+const refreshTools = (projectId: string) => {
+  revalidatePath(`/p/${projectId}/ferramentas`);
+  refresh(projectId);
+};
+
+export async function proposeTool(projectId: string, formData: FormData) {
+  const { supabase } = await requireUser();
+  const fields = toolFields(formData);
+  if (!fields.name) return;
+  const { error } = await supabase.from("tools").insert({ project_id: projectId, ...fields });
+  if (error) throw new Error("Não foi possível registrar a ferramenta.");
+  refreshTools(projectId);
+}
+
+export async function editTool(projectId: string, toolId: string, formData: FormData) {
+  const { supabase } = await requireUser();
+  const fields = toolFields(formData);
+  if (!fields.name) return;
+  const { error } = await supabase.from("tools").update(fields).eq("id", toolId);
+  if (error) throw new Error("Só quem organiza o projeto pode editar ferramentas.");
+  refreshTools(projectId);
+}
+
+export async function setToolStatus(projectId: string, toolId: string, status: ItemStatus) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("tools").update({ status }).eq("id", toolId);
+  if (error) throw new Error("Só quem organiza o projeto pode aprovar ferramentas.");
+  refreshTools(projectId);
+}
+
+export async function deleteTool(projectId: string, toolId: string) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("tools").delete().eq("id", toolId);
+  if (error) throw new Error("Só quem organiza o projeto ou o administrador pode excluir ferramentas.");
+  refreshTools(projectId);
+}
