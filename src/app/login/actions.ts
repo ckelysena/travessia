@@ -37,7 +37,14 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
   });
 
   if (error) {
-    return { ok: false, message: "Não foi possível enviar o link agora. Tente de novo em instantes." };
+    console.error("signInWithOtp falhou:", error.status, error.code, error.message);
+    if (error.code === "over_email_send_rate_limit" || error.status === 429) {
+      return { ok: false, message: "Limite de e-mails atingido. Aguarde alguns minutos e tente de novo." };
+    }
+    return {
+      ok: false,
+      message: `Não foi possível enviar o link agora. (detalhe: ${error.code ?? error.status ?? "?"}: ${error.message})`,
+    };
   }
   return { ok: true, message: `Enviamos um link de acesso para ${email}. Abra seu e-mail para entrar.` };
 }
