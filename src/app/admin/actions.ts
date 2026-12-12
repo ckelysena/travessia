@@ -41,9 +41,6 @@ export async function createUser(_prev: AdminState, formData: FormData): Promise
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const name = String(formData.get("name") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  const projectId = String(formData.get("projectId") ?? "");
-  const role = asRole(formData.get("role"));
-
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: "Digite um e-mail válido." };
   if (password.length < 8) return { ok: false, message: "A senha provisória precisa ter pelo menos 8 caracteres." };
 
@@ -68,11 +65,6 @@ export async function createUser(_prev: AdminState, formData: FormData): Promise
     if (name) await admin.from("profiles").update({ display_name: name }).eq("id", userId);
   }
 
-  try {
-    if (projectId) await putInProject(projectId, userId, role);
-  } catch {
-    return { ok: false, message: "A pessoa foi cadastrada, mas não consegui colocá-la no projeto." };
-  }
   done();
   if (error) {
     // Já existia: a senha digitada passa a valer como provisória.
