@@ -8,6 +8,7 @@ import { MobileTop } from "@/components/mobile-top";
 import { createInvite } from "@/app/actions";
 import { getMe, getProjectContext, getProjectEvents, getTools, MOCK, requireUser } from "@/lib/data";
 import { ToolIcon } from "@/components/logo";
+import { ProjectSettings } from "./project-settings";
 import { plural, shortDate } from "@/lib/format";
 
 const FILTERS = [
@@ -78,7 +79,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     </div>
   );
 
-  const EVENT = { deleted: "excluiu a ideia", moved: "trouxe de outro projeto a ideia", moved_out: "moveu para outro projeto a ideia", tool_deleted: "excluiu a ferramenta" } as Record<string, string>;
+  const EVENT = { deleted: "excluiu a ideia", moved: "trouxe de outro projeto a ideia", moved_out: "moveu para outro projeto a ideia", tool_deleted: "excluiu a ferramenta", project_edited: "editou o projeto", project_restored: "restaurou da Lixeira o projeto" } as Record<string, string>;
   const toolsApproved = tools.filter((t) => t.status === "approved").length;
   const toolsPending = tools.length - toolsApproved;
   const toolsBox = (
@@ -122,7 +123,9 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             <p className="mt-1.5 text-sm text-tinta-suave">
               {plural(ctx.ideas.length, "ideia", "ideias")}, {plural(totalContribs, "contribuição", "contribuições")}, {plural(people.length, "pessoa", "pessoas")}
             </p>
+            {ctx.project.description && <p className="mt-1.5 text-[15px]">{ctx.project.description}</p>}
           </div>
+          {isOrganizer && <ProjectSettings project={ctx.project} />}
           {pendingTotal > 0 && (
             <Link
               href={`/p/${id}/aprovar`}
@@ -183,6 +186,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               : "Escolha uma ideia na coluna ao lado para ler, contribuir e ver o histórico."}
           </p>
         </div>
+        {isOrganizer && <ProjectSettings project={ctx.project} />}
         {isOrganizer && pendingTotal > 0 && (
           <Link
             href={`/p/${id}/aprovar`}

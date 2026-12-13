@@ -37,6 +37,39 @@ export async function createProject(formData: FormData) {
   redirect(`/p/${data.id}`);
 }
 
+// ---------- Projeto: editar, mandar para a Lixeira e restaurar ----------
+// Excluir não apaga nada: o projeto ganha deleted_at e some das listas.
+// O banco confere a permissão (quem organiza ou o administrador) e registra no histórico.
+export async function editProject(projectId: string, formData: FormData) {
+  const { supabase } = await requireUser();
+  const name = String(formData.get("name") ?? "").trim().slice(0, 120);
+  const description = String(formData.get("description") ?? "").trim().slice(0, 4000);
+  if (!name) return;
+  const { data, error } = await supabase.from("projects").update({ name, description }).eq("id", projectId).select("id");
+  if (error || !data?.length) throw new Error("Só quem organiza o projeto ou o administrador pode editar.");
+  revalidatePath("/", "layout");
+}
+
+export async function trashProject(projectId: string) {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("projects")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", projectId)
+    .select("id");
+  if (error || !data?.length) throw new Error("Só quem organiza o projeto ou o administrador pode excluir.");
+  revalidatePath("/", "layout");
+  redirect(`/?excluido=${projectId}`);
+}
+
+export async function restoreProject(projectId: string) {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("projects").update({ deleted_at: null }).eq("id", projectId).select("id");
+  if (error || !data?.length) throw new Error("Só quem organiza o projeto ou o administrador pode restaurar.");
+  revalidatePath("/", "layout");
+  redirect(`/p/${projectId}`);
+}
+
 export async function proposeIdea(projectId: string, formData: FormData) {
   const { supabase } = await requireUser();
   const title = String(formData.get("title") ?? "").trim();

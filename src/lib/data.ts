@@ -44,12 +44,14 @@ export const getMyProjects = cache(async (): Promise<ProjectLink[]> => {
   const [{ data: memberships }, { data: ideaRows }, { data: allProjects }] = await Promise.all([
     supabase
       .from("project_members")
-      .select("joined_at, projects(id, name)")
+      .select("joined_at, projects!inner(id, name)")
       .eq("user_id", userId)
+      .is("projects.deleted_at", null)
       .order("joined_at", { ascending: true }),
     supabase.from("ideas").select("project_id").neq("status", "discarded"),
     // Todo mundo vê todos os projetos, inclusive aqueles de que não participa (decisão de Ckely).
-    supabase.from("projects").select("id, name").order("created_at", { ascending: true }),
+    // Os que estão na Lixeira ficam fora.
+    supabase.from("projects").select("id, name").is("deleted_at", null).order("created_at", { ascending: true }),
   ]);
   const counts = new Map<string, number>();
   for (const r of ideaRows ?? []) counts.set(r.project_id, (counts.get(r.project_id) ?? 0) + 1);
@@ -79,7 +81,7 @@ export const getProjectContext = cache(async (projectId: string): Promise<Projec
   await supabase.rpc("join_project", { p_project: projectId });
 
   const [{ data: project }, { data: members }, { data: ideas }, { data: contribs }, myProjects] = await Promise.all([
-    supabase.from("projects").select("id, name, description").eq("id", projectId).maybeSingle(),
+    supabase.from("projects").select("id, name, description, deleted_at").eq("id", projectId).maybeSingle(),
     supabase.from("project_members").select("user_id, role, color, profiles(display_name)").eq("project_id", projectId),
     supabase
       .from("ideas")
@@ -95,6 +97,8 @@ export const getProjectContext = cache(async (projectId: string): Promise<Projec
     getMyProjects(),
   ]);
   if (!project) notFound();
+  // Projeto na Lixeira não abre; a Lixeira mostra e permite restaurar.
+  if (project.deleted_at) redirect("/lixeira");
 
   const people: Record<string, Person> = {};
   for (const m of members ?? []) {
@@ -254,15 +258,16 @@ export async function getProjectEvents(projectId: string): Promise<ProjectEvent[
     .from("activity_log")
     .select("id, action, actor_id, before, after, idea_id, created_at")
     .eq("project_id", projectId)
-    .in("action", ["deleted", "moved", "moved_out", "tool_deleted"])
+    .in("action", ["deleted", "moved", "moved_out", "tool_deleted", "project_edited", "project_restored"])
     .order("created_at", { ascending: false })
     .limit(15);
   return (data ?? [])
     .filter((e) => e.action !== "deleted" || !e.idea_id) // só ideias inteiras apagadas
     .map((e) => {
       const b = (e.before ?? {}) as { title?: string; body?: string; name?: string };
-      const a = (e.after ?? {}) as { title?: string };
-      return { id: e.id, actorId: e.actor_id, action: e.action, title: b.title ?? a.title ?? b.name ?? b.body ?? "", createdAt: e.created_at };
+      const a = (e.after ?? {}) as { title?: string; name?: string };
+      const title = e.action.startsWith("project_") ? a.name ?? b.name ?? "" : b.title ?? a.title ?? b.name ?? b.body ?? "";
+      return { id: e.id, actorId: e.actor_id, action: e.action, title, createdAt: e.created_at };
     });
 }
 
@@ -272,14 +277,15 @@ export async function getMoveTargets(currentProjectId: string) {
   const { supabase, userId } = await requireUser();
   const me = await getMe();
   if (me.isAdmin) {
-    const { data } = await supabase.from("projects").select("id, name").neq("id", currentProjectId).order("name");
+    const { data } = await supabase.from("projects").select("id, name").neq("id", currentProjectId).is("deleted_at", null).order("name");
     return data ?? [];
   }
   const { data } = await supabase
     .from("project_members")
-    .select("projects(id, name)")
+    .select("projects!inner(id, name)")
     .eq("user_id", userId)
     .eq("role", "organizer")
+    .is("projects.deleted_at", null)
     .neq("project_id", currentProjectId);
   return (data ?? []).map((m) => m.projects as unknown as { id: string; name: string }).filter(Boolean);
 }
@@ -330,7 +336,7 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
       .select("id, project_id, idea_id, title, status, owner_id, author_id, handoff_to, handoff_note, handoff_at, created_at")
       .order("created_at", { ascending: true }),
     supabase.from("profiles").select("id, display_name, color").order("display_name"),
-    supabase.from("projects").select("id, name").order("created_at", { ascending: true }),
+    supabase.from("projects").select("id, name").is("deleted_at", null).order("created_at", { ascending: true }),
     supabase.from("ideas").select("id, project_id, title").eq("status", "approved").order("created_at", { ascending: true }),
     supabase.from("project_members").select("project_id").eq("user_id", userId).eq("role", "organizer"),
     supabase
@@ -346,9 +352,11 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
     people[p.id] = { id: p.id, name, initials: initials(name), color: p.color };
   }
   const ideaTitle = new Map((ideas ?? []).map((i) => [i.id, i.title]));
+  // Atividades de projetos na Lixeira ficam guardadas, mas fora do quadro.
+  const alive = new Set((projects ?? []).map((p) => p.id));
   return {
     me: { id: me.id, name: me.name, initials: me.initials, color: me.color, isAdmin: me.isAdmin },
-    tasks: (tasks ?? []).map((t) => ({
+    tasks: (tasks ?? []).filter((t) => alive.has(t.project_id)).map((t) => ({
       id: t.id,
       projectId: t.project_id,
       ideaId: t.idea_id,
@@ -364,9 +372,9 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
     })),
     people,
     projects: projects ?? [],
-    ideas: (ideas ?? []).map((i) => ({ id: i.id, projectId: i.project_id, title: i.title })),
+    ideas: (ideas ?? []).filter((i) => alive.has(i.project_id)).map((i) => ({ id: i.id, projectId: i.project_id, title: i.title })),
     moderated: me.isAdmin ? (projects ?? []).map((p) => p.id) : (roles ?? []).map((r) => r.project_id),
-    history: (log ?? []).map((e) => ({
+    history: (log ?? []).filter((e) => alive.has(e.project_id)).map((e) => ({
       id: e.id,
       actorId: e.actor_id,
       action: e.action,
@@ -383,6 +391,49 @@ export const getIncomingTasks = cache(async (): Promise<number> => {
   try {
     const { supabase, userId } = await requireUser();
     const { count } = await supabase.from("tasks").select("id", { count: "exact", head: true }).eq("handoff_to", userId);
+    return count ?? 0;
+  } catch {
+    return 0;
+  }
+});
+
+// Projetos na Lixeira: guardados com tudo dentro, prontos para restaurar.
+export async function getTrash(): Promise<import("@/lib/types").TrashedProject[]> {
+  if (MOCK) return (await import("@/lib/mock")).mockTrash();
+  const { supabase, userId } = await requireUser();
+  const me = await getMe();
+  const { data: projects } = await supabase
+    .from("projects")
+    .select("id, name, description, deleted_at, deleted_by")
+    .not("deleted_at", "is", null)
+    .order("deleted_at", { ascending: false });
+  if (!projects?.length) return [];
+  const ids = projects.map((p) => p.id);
+  const [{ data: ideas }, { data: roles }, { data: profiles }] = await Promise.all([
+    supabase.from("ideas").select("project_id").in("project_id", ids).neq("status", "discarded"),
+    supabase.from("project_members").select("project_id").eq("user_id", userId).eq("role", "organizer").in("project_id", ids),
+    supabase.from("profiles").select("id, display_name").in("id", projects.map((p) => p.deleted_by).filter(Boolean) as string[]),
+  ]);
+  const counts = new Map<string, number>();
+  for (const r of ideas ?? []) counts.set(r.project_id, (counts.get(r.project_id) ?? 0) + 1);
+  const mine = new Set((roles ?? []).map((r) => r.project_id));
+  const names = new Map((profiles ?? []).map((p) => [p.id, p.display_name || "Alguém"]));
+  return projects.map((p) => ({
+    id: p.id,
+    name: p.name,
+    description: p.description ?? "",
+    deletedAt: p.deleted_at as string,
+    deletedBy: p.deleted_by ? names.get(p.deleted_by) ?? "Alguém" : "Alguém",
+    ideas: counts.get(p.id) ?? 0,
+    canRestore: me.isAdmin || mine.has(p.id),
+  }));
+}
+
+export const getTrashCount = cache(async (): Promise<number> => {
+  if (MOCK) return 2;
+  try {
+    const { supabase } = await requireUser();
+    const { count } = await supabase.from("projects").select("id", { count: "exact", head: true }).not("deleted_at", "is", null);
     return count ?? 0;
   } catch {
     return 0;

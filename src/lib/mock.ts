@@ -140,3 +140,8 @@ export function mockTasksBoard(): import("@/lib/types").TasksBoard {
     ],
   };
 }
+
+export const mockTrash = () => [
+  { id: "feira", name: "Feira de bairro", description: "Banca da marca na feira de domingo.", deletedAt: "2026-12-12T15:00:00Z", deletedBy: "Marina Alves", ideas: 5, canRestore: role === "organizer" },
+  { id: "news", name: "Newsletter mensal", description: "", deletedAt: "2026-12-09T15:00:00Z", deletedBy: "Diego Rocha", ideas: 2, canRestore: false },
+];

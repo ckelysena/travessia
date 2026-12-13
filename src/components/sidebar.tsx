@@ -4,7 +4,7 @@ import { ChatIcon, ToolIcon, Logo } from "@/components/logo";
 import { signOut } from "@/app/login/actions";
 import { ThemeToggle } from "@/components/theme";
 import type { ProjectLink } from "@/lib/types";
-import { getIncomingTasks } from "@/lib/data";
+import { getIncomingTasks, getTrashCount } from "@/lib/data";
 
 type Props = {
   projects: ProjectLink[];
@@ -12,7 +12,7 @@ type Props = {
   me: { name: string; initials: string; color: string; roleLabel?: string };
   pendingTotal?: number;
   isAdmin?: boolean;
-  active?: "atividades";
+  active?: "atividades" | "lixeira";
 };
 
 // Coluna escura do desktop: projetos, IA, fila de aprovação e quem está logado.
@@ -93,6 +93,7 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin, 
       )}
 
       <div className="mt-auto flex flex-col gap-1 text-sm">
+        <TrashLink on={active === "lixeira"} />
         {isAdmin && (
           <Link href="/admin" className="rounded-[10px] px-3 py-2 text-[#D6D4E3] no-underline hover:bg-[#25233A] hover:text-white">
             Administração
@@ -146,6 +147,22 @@ async function ActivitiesLink({ on }: { on: boolean }) {
           {incoming}
         </span>
       )}
+    </Link>
+  );
+}
+
+// Lixeira: projetos excluídos, guardados para restaurar. Só aparece quando há algum.
+async function TrashLink({ on }: { on: boolean }) {
+  const count = await getTrashCount();
+  if (count === 0 && !on) return null;
+  return (
+    <Link
+      href="/lixeira"
+      aria-current={on ? "page" : undefined}
+      className={`flex items-center justify-between rounded-[10px] px-3 py-2 no-underline hover:bg-[#25233A] hover:text-white ${on ? "bg-[#2E2C45] font-semibold text-white" : "text-[#D6D4E3]"}`}
+    >
+      Lixeira
+      <span className="text-[#A9A7BD]">{count}</span>
     </Link>
   );
 }
