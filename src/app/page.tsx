@@ -5,6 +5,7 @@ import { MobileTop } from "@/components/mobile-top";
 import { getMe, getMyProjects, getPeopleToChoose, getTrash } from "@/lib/data";
 import { plural } from "@/lib/format";
 import { createProject, restoreProject } from "./actions";
+import { SubmitButton } from "@/components/submit-button";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const { excluido } = await searchParams;
@@ -81,7 +82,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               <p className="m-0 text-[13px] text-tinta-suave">
                 Quem organiza conduz as fases de criação e execução do projeto: aprova, edita ou descarta ideias e sugestões. Se escolher outra pessoa, você entra como colaborador. O administrador pode incluir mais organizadores depois.
               </p>
-              <button className="min-h-11 self-start rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Criar projeto</button>
+              <SubmitButton pendingLabel="Criando…" className="min-h-11 self-start rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Criar projeto</SubmitButton>
             </form>
           </section>
         </main>

@@ -5,6 +5,7 @@ import { AiRail } from "@/components/ai-rail";
 import { contribute, deleteContribution, deleteIdea, editIdea, moveIdea, setContributionStatus, setIdeaStatus } from "@/app/actions";
 import { getIdeaDetail, getMe, getMoveTargets, getProjectContext } from "@/lib/data";
 import { ACTION_LABEL, AI_COLOR, longDate, plural, shortDate, STATUS_LABEL } from "@/lib/format";
+import { SubmitButton } from "@/components/submit-button";
 
 export default async function IdeaPage({ params }: PageProps<"/p/[id]/i/[ideaId]">) {
   const { id, ideaId } = await params;
@@ -188,7 +189,7 @@ export default async function IdeaPage({ params }: PageProps<"/p/[id]/i/[ideaId]
                   ? "Fica registrada com seu nome e a data, e vai para a fila de aprovação. Aprove lá para entrar no texto."
                   : `Fica registrada com seu nome e a data, e entra no texto quando ${organizer?.name ?? "a organizadora"} aprovar.`}
               </span>
-              <button className="min-h-11 rounded-xl bg-botao px-5 text-[15px] font-semibold text-sobre-botao">Enviar contribuição</button>
+              <SubmitButton pendingLabel="Enviando…" className="min-h-11 rounded-xl bg-botao px-5 text-[15px] font-semibold text-sobre-botao">Enviar contribuição</SubmitButton>
             </div>
           </form>
         </section>

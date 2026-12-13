@@ -7,6 +7,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const refresh = (projectId: string) => revalidatePath(`/p/${projectId}`, "layout");
 
+// O banco recusa (código TRV01) um item igual ao que a mesma pessoa acabou de
+// criar, como no clique duplo em "salvar". Devolve o id do item que já existe.
+function repeatedId(error: { code?: string; details?: string | null } | null) {
+  return error?.code === "TRV01" ? String(error.details ?? "") : null;
+}
+
 export async function createProject(formData: FormData) {
   const { supabase } = await requireUser();
   const name = String(formData.get("name") ?? "").trim();
@@ -14,6 +20,8 @@ export async function createProject(formData: FormData) {
   if (!name) return;
   const me = await getMe();
   const { data, error } = await supabase.from("projects").insert({ name, description }).select("id").single();
+  const repeated = repeatedId(error);
+  if (repeated) redirect(`/p/${repeated}`);
   if (error) throw new Error("Não foi possível criar o projeto.");
   const organizerId = String(formData.get("organizerId") ?? "");
   if (organizerId && organizerId !== me.id) {
@@ -80,6 +88,8 @@ export async function proposeIdea(projectId: string, formData: FormData) {
     .insert({ project_id: projectId, title, body })
     .select("id")
     .single();
+  const repeated = repeatedId(error);
+  if (repeated) redirect(`/p/${projectId}/i/${repeated}`);
   if (error) throw new Error("Não foi possível registrar a ideia.");
   refresh(projectId);
   redirect(`/p/${projectId}/i/${data.id}`);
@@ -105,7 +115,7 @@ export async function contribute(projectId: string, ideaId: string, formData: Fo
   const body = String(formData.get("body") ?? "").trim();
   if (!body) return;
   const { error } = await supabase.from("contributions").insert({ idea_id: ideaId, body, kind: "suggestion" });
-  if (error) throw new Error("Não foi possível enviar a contribuição.");
+  if (error && !repeatedId(error)) throw new Error("Não foi possível enviar a contribuição.");
   refresh(projectId);
 }
 
@@ -166,10 +176,10 @@ export async function sendAiSuggestion(projectId: string, _prev: SuggestionState
   if (target === "nova") {
     if (!title) return { ok: false, message: "Dê um título para a ideia nova." };
     const { error } = await supabase.from("ideas").insert({ project_id: projectId, title, body: text, origin: "ai" });
-    if (error) return { ok: false, message: "Não foi possível enviar a sugestão." };
+    if (error && !repeatedId(error)) return { ok: false, message: "Não foi possível enviar a sugestão." };
   } else {
     const { error } = await supabase.from("contributions").insert({ idea_id: target, body: text, origin: "ai", kind: "suggestion" });
-    if (error) return { ok: false, message: "Não foi possível enviar a sugestão." };
+    if (error && !repeatedId(error)) return { ok: false, message: "Não foi possível enviar a sugestão." };
   }
   refresh(projectId);
   return { ok: true, message: "Na fila de aprovação. Enviada por você, com a conversa como origem." };
@@ -199,7 +209,7 @@ export async function proposeTool(projectId: string, formData: FormData) {
   const fields = toolFields(formData);
   if (!fields.name) return;
   const { error } = await supabase.from("tools").insert({ project_id: projectId, ...fields });
-  if (error) throw new Error("Não foi possível registrar a ferramenta.");
+  if (error && !repeatedId(error)) throw new Error("Não foi possível registrar a ferramenta.");
   refreshTools(projectId);
 }
 

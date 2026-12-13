@@ -9,7 +9,8 @@ async function call(fn: string, args: Record<string, unknown>, failure: string) 
   if (MOCK) return;
   const { supabase } = await requireUser();
   const { error } = await supabase.rpc(fn, args);
-  if (error) throw new Error(failure);
+  // TRV01: o banco recusou uma cópia do que a pessoa acabou de criar (clique duplo).
+  if (error && error.code !== "TRV01") throw new Error(failure);
   revalidatePath("/", "layout");
 }
 

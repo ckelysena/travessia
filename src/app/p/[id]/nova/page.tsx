@@ -3,6 +3,7 @@ import Link from "next/link";
 import { proposeIdea } from "@/app/actions";
 import { getMe, getProjectContext } from "@/lib/data";
 import { IdeaFields } from "./idea-fields";
+import { SubmitButton } from "@/components/submit-button";
 
 export default async function NewIdeaPage({ params }: PageProps<"/p/[id]/nova">) {
   const { id } = await params;
@@ -23,7 +24,7 @@ export default async function NewIdeaPage({ params }: PageProps<"/p/[id]/nova">)
           <span className="text-[13px] text-tinta-suave">
             {isOrganizer ? "Fica registrada com seu nome e vai para a fila de aprovação. Aprove lá para entrar na lista do projeto." : `Fica registrada com seu nome e vai para a aprovação de ${organizer?.name ?? "quem organiza"}.`}
           </span>
-          <button className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Registrar ideia</button>
+          <SubmitButton className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Registrar ideia</SubmitButton>
         </div>
       </form>
     </main>

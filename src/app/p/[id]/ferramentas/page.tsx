@@ -4,6 +4,7 @@ import { deleteTool, editTool, proposeTool, setToolStatus } from "@/app/actions"
 import { getMe, getProjectContext, getTools } from "@/lib/data";
 import { organizerOf, plural, shortDate } from "@/lib/format";
 import type { Tool } from "@/lib/types";
+import { SubmitButton } from "@/components/submit-button";
 
 const CATEGORIES = ["Banco de dados", "Integração", "Automação", "Hospedagem", "Inteligência artificial", "Pagamentos", "Relatórios", "Design", "Comunicação"];
 const field = "rounded-xl border-[1.5px] border-campo bg-cartao px-3.5 font-normal";
@@ -153,7 +154,7 @@ export default async function ToolsPage({ params }: PageProps<"/p/[id]/ferrament
               ? "Fica registrada com seu nome e aparece em Aguardando aprovação. Aprove para entrar na lista."
               : `Fica registrada com seu nome e entra na lista quando ${organizer?.name ?? "quem organiza"} aprovar.`}
           </span>
-          <button className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Registrar ferramenta</button>
+          <SubmitButton className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Registrar ferramenta</SubmitButton>
         </div>
       </form>
     </main>
