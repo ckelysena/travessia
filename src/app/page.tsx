@@ -4,13 +4,14 @@ import { MobileNav } from "@/components/mobile-nav";
 import { MobileTop } from "@/components/mobile-top";
 import { getFolders, getMe, getMyProjects, getPeopleToChoose, getTrash } from "@/lib/data";
 import { plural } from "@/lib/format";
-import { createFolder, restoreProject } from "./actions";
+import { createFolder, restoreProject, shareIdea, shareTool } from "./actions";
+import { ShareForms } from "@/components/share-forms";
 import { SubmitButton } from "@/components/submit-button";
 import { NewProjectForm } from "@/components/new-project-form";
 import { FolderIcon, ProjectList } from "@/components/project-list";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
-  const { excluido } = await searchParams;
+  const { excluido, registrado, n, todos, abrir, aviso } = await searchParams;
   const [me, projects, trash, folders] = await Promise.all([getMe(), getMyProjects(), getTrash(), getFolders()]);
   // Projetos fora de qualquer pasta continuam aparecendo soltos.
   const loose = projects.filter((p) => !folders.some((f) => f.id === p.folderId));
@@ -41,6 +42,32 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               )}
             </div>
           )}
+
+          {(registrado === "ideia" || registrado === "ferramenta") && (
+            <div role="status" className="rounded-[14px] bg-cartao px-4 py-3 text-sm ring-[1.5px] ring-aprovado">
+              {Number(n) > 0 ? (
+                <>
+                  <strong>{registrado === "ideia" ? "Ideia registrada" : "Ferramenta registrada"}</strong> em {plural(Number(n), "projeto", "projetos")}
+                  {todos === "1" ? ", e vai entrar também nos projetos novos" : ""}. Ela aparece em cada um aguardando a aprovação de quem organiza.
+                </>
+              ) : (
+                <>Isso já tinha sido registrado agora há pouco, então nada foi repetido.</>
+              )}
+            </div>
+          )}
+          {aviso === "sem-projeto" && (
+            <p role="alert" className="m-0 rounded-[14px] bg-erro-fundo px-4 py-3 text-sm text-erro">
+              Marque pelo menos um projeto, ou escolha “Todos os projetos”.
+            </p>
+          )}
+
+          <ShareForms
+            projects={projects}
+            folders={folders.map(({ id, name }) => ({ id, name }))}
+            shareIdea={shareIdea}
+            shareTool={shareTool}
+            open={abrir === "ideia" || abrir === "ferramenta" ? abrir : undefined}
+          />
 
           {folders.map((f) => {
             const inside = projects.filter((p) => p.folderId === f.id);

@@ -99,6 +99,8 @@ export type Tool = {
   origin: ItemOrigin;
   authorId: string;
   createdAt: string;
+  // Registrada na tela inicial para vários projetos.
+  shared?: { all: boolean; projects: number };
 };
 
 // Atividades: quem faz o quê, em todos os projetos.
