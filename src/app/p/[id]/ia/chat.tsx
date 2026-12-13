@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useActionState, useState } from "react";
+import { DictateButton } from "@/components/dictate-button";
 import { sendAiSuggestion, type SuggestionState } from "@/app/actions";
 
 const CHIPS = ["Encontre lacunas nas ideias", "Compare as ideias com o objetivo", "Proponha uma ideia nova"];
@@ -74,6 +75,7 @@ export function ProjectChat({
   aiLabel: string;
 }) {
   const [draft, setDraft] = useState("");
+  const [stopKey, setStopKey] = useState(0);
   const { messages, sendMessage, status, error, stop } = useChat({
     id: `projeto-${projectId}`,
     messages: initialMessages,
@@ -84,6 +86,7 @@ export function ProjectChat({
   const send = (text: string) => {
     const t = text.trim();
     if (!t || busy) return;
+    setStopKey((k) => k + 1);
     sendMessage({ text: t });
     setDraft("");
   };
@@ -138,9 +141,9 @@ export function ProjectChat({
             e.preventDefault();
             send(draft);
           }}
-          className="flex items-end gap-2.5"
+          className="flex flex-col gap-2"
         >
-          <label className="flex flex-1 flex-col gap-1 text-[13px] font-semibold text-tinta-suave">
+          <label className="flex flex-col gap-1 text-[13px] font-semibold text-tinta-suave">
             Pergunte à sua IA sobre o projeto
             <textarea
               rows={2}
@@ -152,15 +155,25 @@ export function ProjectChat({
                   send(draft);
                 }
               }}
-              placeholder="Ex.: o que ainda falta nas ideias?"
+              placeholder="Ex.: o que ainda falta nas ideias? Ou toque em Falar e peça em voz alta."
               className="w-full resize-none rounded-[14px] border-[1.5px] border-campo bg-cartao px-3.5 py-3 text-[15px] font-normal text-tinta"
             />
           </label>
-          {busy ? (
-            <button type="button" onClick={() => stop()} className="h-[52px] rounded-[14px] border-[1.5px] border-tinta px-5 font-semibold">Parar</button>
-          ) : (
-            <button className="h-[52px] rounded-[14px] bg-botao px-5 font-semibold text-sobre-botao">Enviar</button>
-          )}
+          <div className="flex flex-wrap items-start justify-between gap-2.5">
+            <DictateButton
+              label="Falar"
+              className="[&>button]:h-[52px] [&>button]:rounded-[14px]"
+              getValue={() => draft}
+              setValue={setDraft}
+              stopKey={stopKey}
+            />
+            {busy ? (
+              <button type="button" onClick={() => stop()} className="h-[52px] rounded-[14px] border-[1.5px] border-tinta px-5 font-semibold">Parar</button>
+            ) : (
+              <button className="h-[52px] rounded-[14px] bg-botao px-5 font-semibold text-sobre-botao">Enviar</button>
+            )}
+          </div>
+          <p className="m-0 text-[13px] text-tinta-suave">Ao falar, o pedido aparece no campo. Revise e toque em Enviar.</p>
         </form>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { organizerOf } from "@/lib/format";
 import Link from "next/link";
 import { proposeIdea } from "@/app/actions";
 import { getMe, getProjectContext } from "@/lib/data";
+import { IdeaFields } from "./idea-fields";
 
 export default async function NewIdeaPage({ params }: PageProps<"/p/[id]/nova">) {
   const { id } = await params;
@@ -17,14 +18,7 @@ export default async function NewIdeaPage({ params }: PageProps<"/p/[id]/nova">)
       </Link>
       <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Registrar nova ideia</h1>
       <form action={proposeIdea.bind(null, id)} className="flex flex-col gap-3.5 rounded-[18px] bg-cartao p-5">
-        <label className="flex flex-col gap-1.5 font-semibold">
-          A ideia em uma frase
-          <input name="title" required maxLength={200} className="h-12 rounded-xl border-[1.5px] border-campo px-3.5 font-normal" />
-        </label>
-        <label className="flex flex-col gap-1.5 font-semibold">
-          Conte mais (opcional)
-          <textarea name="body" rows={6} placeholder="O problema, para quem é, como funcionaria." className="rounded-xl border-[1.5px] border-campo px-3.5 py-3 font-normal" />
-        </label>
+        <IdeaFields />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[13px] text-tinta-suave">
             {isOrganizer ? "Fica registrada com seu nome e vai para a fila de aprovação. Aprove lá para entrar na lista do projeto." : `Fica registrada com seu nome e vai para a aprovação de ${organizer?.name ?? "quem organiza"}.`}
