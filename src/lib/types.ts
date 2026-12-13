@@ -136,3 +136,13 @@ export type TasksBoard = {
   moderated: string[];
   history: TaskEvent[];
 };
+
+export type TrashedProject = {
+  id: string;
+  name: string;
+  description: string;
+  deletedAt: string;
+  deletedBy: string;
+  ideas: number;
+  canRestore: boolean;
+};

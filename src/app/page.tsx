@@ -2,13 +2,16 @@ import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { MobileNav } from "@/components/mobile-nav";
 import { MobileTop } from "@/components/mobile-top";
-import { getMe, getMyProjects, getPeopleToChoose } from "@/lib/data";
+import { getMe, getMyProjects, getPeopleToChoose, getTrash } from "@/lib/data";
 import { plural } from "@/lib/format";
-import { createProject } from "./actions";
+import { createProject, restoreProject } from "./actions";
 
-export default async function Home() {
-  const [me, projects] = await Promise.all([getMe(), getMyProjects()]);
+export default async function Home({ searchParams }: PageProps<"/">) {
+  const { excluido } = await searchParams;
+  const [me, projects, trash] = await Promise.all([getMe(), getMyProjects(), getTrash()]);
   const people = await getPeopleToChoose();
+  // Aviso logo depois de mandar um projeto para a Lixeira, com o atalho para desfazer.
+  const justTrashed = typeof excluido === "string" ? trash.find((p) => p.id === excluido) : undefined;
 
   return (
     <div className="flex min-h-dvh w-full">
@@ -20,6 +23,19 @@ export default async function Home() {
             <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Seus projetos</h1>
             <p className="mt-1.5 text-tinta-suave">Olá, {me.name.split(" ")[0]}. Escolha um projeto ou crie um novo.</p>
           </div>
+
+          {justTrashed && (
+            <div role="status" className="flex flex-wrap items-center gap-3 rounded-[14px] bg-cartao px-4 py-3 ring-[1.5px] ring-campo">
+              <span className="min-w-0 flex-1 text-sm">
+                <strong>“{justTrashed.name}”</strong> foi para a <Link href="/lixeira" className="text-azul-tinta">Lixeira</Link>. Tudo continua guardado.
+              </span>
+              {justTrashed.canRestore && (
+                <form action={restoreProject.bind(null, justTrashed.id)}>
+                  <button className="min-h-10 rounded-[10px] border-[1.5px] border-tinta px-4 text-sm font-semibold">Desfazer</button>
+                </form>
+              )}
+            </div>
+          )}
 
           <ul className="m-0 grid list-none gap-2.5 p-0">
             {projects.map((p) => (
@@ -36,6 +52,12 @@ export default async function Home() {
               </li>
             )}
           </ul>
+          {trash.length > 0 && (
+            <Link href="/lixeira" className="-mt-3 flex items-center gap-2 self-start text-sm text-tinta-suave no-underline hover:text-tinta">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+              Lixeira: {plural(trash.length, "projeto excluído", "projetos excluídos")}
+            </Link>
+          )}
 
           <section id="novo-projeto" className="scroll-mt-6 rounded-[18px] bg-cartao p-5">
             <h2 className="m-0 mb-4 text-xl font-bold">Novo projeto</h2>
