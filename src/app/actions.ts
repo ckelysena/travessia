@@ -57,9 +57,25 @@ export async function editProject(projectId: string, formData: FormData) {
   const name = String(formData.get("name") ?? "").trim().slice(0, 120);
   const description = String(formData.get("description") ?? "").trim().slice(0, 4000);
   if (!name) return;
-  const { data, error } = await supabase.from("projects").update({ name, description }).eq("id", projectId).select("id");
+  // Pasta do projeto (Brainstorm, TRAVESSIA...). Só vem no formulário quando há pastas.
+  const folderId = formData.get("folderId");
+  const changes: { name: string; description: string; folder_id?: string } = { name, description };
+  if (typeof folderId === "string" && folderId) changes.folder_id = folderId;
+  const { data, error } = await supabase.from("projects").update(changes).eq("id", projectId).select("id");
   if (error || !data?.length) throw new Error("Só quem organiza o projeto ou o administrador pode editar.");
   revalidatePath("/", "layout");
+}
+
+// ---------- Pastas (ex.: Brainstorm, TRAVESSIA) ----------
+// Só o administrador cria pastas; o banco confere de novo.
+export async function createFolder(formData: FormData) {
+  const { supabase } = await requireUser();
+  const name = String(formData.get("name") ?? "").trim().slice(0, 120);
+  if (!name) return;
+  const { data, error } = await supabase.from("folders").insert({ name }).select("id").single();
+  if (error || !data) throw new Error("Só o administrador pode criar pastas.");
+  revalidatePath("/", "layout");
+  redirect(`/pasta/${data.id}`);
 }
 
 export async function trashProject(projectId: string) {
