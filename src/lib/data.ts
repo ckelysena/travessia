@@ -15,6 +15,7 @@ import type {
   Person,
   ProjectContext,
   ProjectLink,
+  Folder,
 } from "@/lib/types";
 
 export type { ItemStatus, ItemOrigin } from "@/lib/types";
@@ -38,30 +39,68 @@ export const getMe = cache(async () => {
   return { id: userId, name, initials: initials(name), color: data?.color ?? "#3B5BDB", isAdmin: !!data?.is_admin };
 });
 
+// Lista os projetos com a pasta de cada um. Se a migration das pastas ainda não
+// rodou no banco, cai para a consulta antiga, e o app segue funcionando.
+async function listProjectsWithFolder(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const withFolder = await supabase
+    .from("projects")
+    .select("id, name, folder_id, folders(name)")
+    .is("deleted_at", null)
+    .order("created_at", { ascending: true });
+  if (!withFolder.error) return withFolder;
+  return supabase.from("projects").select("id, name").is("deleted_at", null).order("created_at", { ascending: true });
+}
+
 export const getMyProjects = cache(async (): Promise<ProjectLink[]> => {
   if (MOCK) return (await import("@/lib/mock")).mockProjects();
   const { supabase, userId } = await requireUser();
   const [{ data: memberships }, { data: ideaRows }, { data: allProjects }] = await Promise.all([
     supabase
       .from("project_members")
-      .select("joined_at, projects!inner(id, name)")
+      .select("joined_at, projects!inner(id)")
       .eq("user_id", userId)
       .is("projects.deleted_at", null)
       .order("joined_at", { ascending: true }),
     supabase.from("ideas").select("project_id").neq("status", "discarded"),
     // Todo mundo vê todos os projetos, inclusive aqueles de que não participa (decisão de Ckely).
     // Os que estão na Lixeira ficam fora.
-    supabase.from("projects").select("id, name").is("deleted_at", null).order("created_at", { ascending: true }),
+    listProjectsWithFolder(supabase),
   ]);
   const counts = new Map<string, number>();
   for (const r of ideaRows ?? []) counts.set(r.project_id, (counts.get(r.project_id) ?? 0) + 1);
-  const list = new Map<string, { id: string; name: string }>();
+  type Row = { id: string; name: string; folder_id: string | null; folders: { name: string } | null };
+  const list = new Map<string, Row>();
+  const byId = new Map(((allProjects ?? []) as unknown as Row[]).map((p) => [p.id, p]));
+  // Primeiro os projetos em que a pessoa entrou (na ordem em que entrou), depois os outros.
   for (const m of memberships ?? []) {
-    const p = m.projects as unknown as { id: string; name: string } | null;
+    const p = byId.get((m.projects as unknown as { id: string } | null)?.id ?? "");
     if (p) list.set(p.id, p);
   }
-  for (const p of allProjects ?? []) if (!list.has(p.id)) list.set(p.id, p);
-  return [...list.values()].map((p) => ({ id: p.id, name: p.name, ideas: counts.get(p.id) ?? 0 }));
+  for (const p of byId.values()) if (!list.has(p.id)) list.set(p.id, p);
+  return [...list.values()].map((p) => ({
+    id: p.id,
+    name: p.name,
+    ideas: counts.get(p.id) ?? 0,
+    folderId: p.folder_id ?? null,
+    folderName: p.folders?.name ?? null,
+  }));
+});
+
+// Pastas da tela inicial (ex.: Brainstorm), com quantos projetos e ideias cada uma guarda.
+export const getFolders = cache(async (): Promise<Folder[]> => {
+  const projects = await getMyProjects();
+  let rows: { id: string; name: string }[] = [];
+  if (MOCK) rows = (await import("@/lib/mock")).mockFolders();
+  else {
+    const { supabase } = await requireUser();
+    const { data, error } = await supabase.from("folders").select("id, name").order("created_at", { ascending: true });
+    // Se a migration das pastas ainda não rodou, a tela continua mostrando os projetos soltos.
+    rows = error ? [] : data ?? [];
+  }
+  return rows.map((f) => {
+    const inside = projects.filter((p) => p.folderId === f.id);
+    return { id: f.id, name: f.name, projects: inside.length, ideas: inside.reduce((n, p) => n + p.ideas, 0) };
+  });
 });
 
 function strandOf(parts: { authorId: string; len: number }[], people: Record<string, Person>, aiColor: string, aiIds: Set<string>) {
@@ -336,7 +375,7 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
       .select("id, project_id, idea_id, title, status, owner_id, author_id, handoff_to, handoff_note, handoff_at, created_at")
       .order("created_at", { ascending: true }),
     supabase.from("profiles").select("id, display_name, color").order("display_name"),
-    supabase.from("projects").select("id, name").is("deleted_at", null).order("created_at", { ascending: true }),
+    supabase.from("projects").select("id, name, folder_id, folders(name)").is("deleted_at", null).order("created_at", { ascending: true }),
     supabase.from("ideas").select("id, project_id, title").eq("status", "approved").order("created_at", { ascending: true }),
     supabase.from("project_members").select("project_id").eq("user_id", userId).eq("role", "organizer"),
     supabase

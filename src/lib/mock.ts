@@ -11,10 +11,12 @@ const role = process.env.TRAVESSIA_MOCK_ROLE === "member" ? "member" : "organize
 const meP = () => (role === "organizer" ? P.ma : P.jp);
 
 export const mockMe = () => ({ id: meP().id, name: meP().name, initials: meP().initials, color: meP().color, isAdmin: role === "organizer" });
+export const mockFolders = () => [{ id: "brainstorm", name: "Brainstorm" }];
+
 export const mockProjects = () => [
-  { id: "demo", name: "Onboarding de clientes", ideas: 4 },
-  { id: "loja", name: "Loja física 2027", ideas: 9 },
-  { id: "zap", name: "Atendimento por WhatsApp", ideas: 2 },
+  { id: "demo", name: "Onboarding de clientes", ideas: 4, folderId: "brainstorm", folderName: "Brainstorm" },
+  { id: "loja", name: "Loja física 2027", ideas: 9, folderId: "brainstorm", folderName: "Brainstorm" },
+  { id: "zap", name: "Atendimento por WhatsApp", ideas: 2, folderId: "brainstorm", folderName: "Brainstorm" },
 ];
 
 const seg = (k: string, w: number) => ({ color: P[k].color, weight: w });

@@ -19,7 +19,11 @@ export async function createProject(formData: FormData) {
   const description = String(formData.get("description") ?? "").trim();
   if (!name) return;
   const me = await getMe();
-  const { data, error } = await supabase.from("projects").insert({ name, description }).select("id").single();
+  // Dentro de uma pasta (ex.: Brainstorm), o projeto já nasce nela. Sem pasta, o banco põe na primeira.
+  const folderId = String(formData.get("folderId") ?? "");
+  const row: { name: string; description: string; folder_id?: string } = { name, description };
+  if (folderId) row.folder_id = folderId;
+  const { data, error } = await supabase.from("projects").insert(row).select("id").single();
   const repeated = repeatedId(error);
   if (repeated) redirect(`/p/${repeated}`);
   if (error) throw new Error("Não foi possível criar o projeto.");

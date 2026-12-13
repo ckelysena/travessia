@@ -2,14 +2,17 @@ import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { MobileNav } from "@/components/mobile-nav";
 import { MobileTop } from "@/components/mobile-top";
-import { getMe, getMyProjects, getPeopleToChoose, getTrash } from "@/lib/data";
+import { getFolders, getMe, getMyProjects, getPeopleToChoose, getTrash } from "@/lib/data";
 import { plural } from "@/lib/format";
-import { createProject, restoreProject } from "./actions";
-import { SubmitButton } from "@/components/submit-button";
+import { restoreProject } from "./actions";
+import { NewProjectForm } from "@/components/new-project-form";
+import { FolderIcon, ProjectList } from "@/components/project-list";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const { excluido } = await searchParams;
-  const [me, projects, trash] = await Promise.all([getMe(), getMyProjects(), getTrash()]);
+  const [me, projects, trash, folders] = await Promise.all([getMe(), getMyProjects(), getTrash(), getFolders()]);
+  // Projetos fora de qualquer pasta continuam aparecendo soltos.
+  const loose = projects.filter((p) => !folders.some((f) => f.id === p.folderId));
   const people = await getPeopleToChoose();
   // Aviso logo depois de mandar um projeto para a Lixeira, com o atalho para desfazer.
   const justTrashed = typeof excluido === "string" ? trash.find((p) => p.id === excluido) : undefined;
@@ -22,7 +25,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <main className="flex max-w-[760px] flex-col gap-6 px-5 pt-6 pb-10 lg:px-8 lg:pt-7">
           <div>
             <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Seus projetos</h1>
-            <p className="mt-1.5 text-tinta-suave">Olá, {me.name.split(" ")[0]}. Escolha um projeto ou crie um novo.</p>
+            <p className="mt-1.5 text-tinta-suave">Olá, {me.name.split(" ")[0]}. {folders.length ? "Abra o Brainstorm para ver os projetos ou criar um novo." : "Escolha um projeto ou crie um novo."}</p>
           </div>
 
           {justTrashed && (
@@ -38,21 +41,38 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </div>
           )}
 
-          <ul className="m-0 grid list-none gap-2.5 p-0">
-            {projects.map((p) => (
-              <li key={p.id}>
-                <Link href={`/p/${p.id}`} className="flex items-center justify-between gap-3 rounded-2xl bg-cartao px-4 py-4 text-tinta no-underline hover:ring-2 hover:ring-tinta">
-                  <strong className="font-display text-xl">{p.name}</strong>
-                  <span className="shrink-0 text-sm text-tinta-suave">{plural(p.ideas, "ideia", "ideias")}</span>
-                </Link>
-              </li>
-            ))}
-            {projects.length === 0 && (
-              <li className="rounded-2xl border border-dashed border-linha p-5 text-tinta-suave">
-                Ainda não há nenhum projeto. Crie o primeiro abaixo.
-              </li>
-            )}
-          </ul>
+          {folders.map((f) => {
+            const inside = projects.filter((p) => p.folderId === f.id);
+            return (
+              <Link
+                key={f.id}
+                href={`/pasta/${f.id}`}
+                className="flex flex-col gap-3 rounded-[20px] bg-cartao p-5 text-tinta no-underline ring-[1.5px] ring-campo hover:ring-2 hover:ring-tinta lg:p-6"
+              >
+                <span className="flex items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-botao text-sobre-botao"><FolderIcon /></span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <strong className="font-display text-2xl leading-tight lg:text-[28px]">{f.name}</strong>
+                    <span className="text-sm text-tinta-suave">
+                      {plural(f.projects, "projeto", "projetos")} · {plural(f.ideas, "ideia", "ideias")}
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-2xl text-tinta-suave">›</span>
+                </span>
+                {inside.length > 0 && (
+                  <span className="flex flex-wrap gap-1.5">
+                    {inside.map((p) => (
+                      <span key={p.id} className="rounded-full bg-fundo px-3 py-1 text-sm">{p.name}</span>
+                    ))}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+
+          {(folders.length === 0 || loose.length > 0) && (
+            <ProjectList projects={loose} empty={folders.length === 0 ? "Ainda não há nenhum projeto. Crie o primeiro abaixo." : undefined} />
+          )}
           {trash.length > 0 && (
             <Link href="/lixeira" className="-mt-3 flex items-center gap-2 self-start text-sm text-tinta-suave no-underline hover:text-tinta">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
@@ -60,31 +80,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </Link>
           )}
 
-          <section id="novo-projeto" className="scroll-mt-6 rounded-[18px] bg-cartao p-5">
-            <h2 className="m-0 mb-4 text-xl font-bold">Novo projeto</h2>
-            <form action={createProject} className="flex flex-col gap-3.5">
-              <label className="flex flex-col gap-1.5 font-semibold">
-                Nome
-                <input name="name" required maxLength={120} className="h-12 rounded-xl border-[1.5px] border-campo px-3.5 font-normal" />
-              </label>
-              <label className="flex flex-col gap-1.5 font-semibold">
-                Do que se trata (opcional)
-                <textarea name="description" rows={2} className="rounded-xl border-[1.5px] border-campo px-3.5 py-3 font-normal" />
-              </label>
-              <label className="flex flex-col gap-1.5 font-semibold">
-                Quem vai organizar
-                <select name="organizerId" defaultValue={me.id} className="h-12 rounded-xl border-[1.5px] border-campo bg-cartao px-3 font-normal">
-                  {people.map((p) => (
-                    <option key={p.id} value={p.id}>{p.id === me.id ? `${p.name} (você)` : p.name}</option>
-                  ))}
-                </select>
-              </label>
-              <p className="m-0 text-[13px] text-tinta-suave">
-                Quem organiza conduz as fases de criação e execução do projeto: aprova, edita ou descarta ideias e sugestões. Se escolher outra pessoa, você entra como colaborador. O administrador pode incluir mais organizadores depois.
-              </p>
-              <SubmitButton pendingLabel="Criando…" className="min-h-11 self-start rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Criar projeto</SubmitButton>
-            </form>
-          </section>
+          {folders.length === 0 && <NewProjectForm me={me} people={people} />}
         </main>
       </div>
       <MobileNav />

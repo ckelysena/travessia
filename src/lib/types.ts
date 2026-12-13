@@ -22,7 +22,10 @@ export type IdeaSummary = {
   strand: StrandPart[];
 };
 
-export type ProjectLink = { id: string; name: string; ideas: number };
+export type ProjectLink = { id: string; name: string; ideas: number; folderId?: string | null; folderName?: string | null };
+
+// Pasta acima dos projetos (ex.: Brainstorm). Cada projeto dentro dela continua com tudo o que tem.
+export type Folder = { id: string; name: string; projects: number; ideas: number };
 
 export type ProjectContext = {
   project: { id: string; name: string; description: string };

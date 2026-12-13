@@ -5,6 +5,7 @@ import { signOut } from "@/app/login/actions";
 import { ThemeToggle } from "@/components/theme";
 import type { ProjectLink } from "@/lib/types";
 import { getIncomingTasks, getTrashCount } from "@/lib/data";
+import { FolderIcon } from "@/components/project-list";
 
 type Props = {
   projects: ProjectLink[];
@@ -17,6 +18,9 @@ type Props = {
 
 // Coluna escura do desktop: projetos, IA, fila de aprovação e quem está logado.
 export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin, active }: Props) {
+  // Os projetos ficam dentro de uma pasta (o Brainstorm); o título da lista leva até ela.
+  const withFolder = projects.find((p) => p.folderId && p.folderName);
+  const folder = withFolder ? { id: withFolder.folderId!, name: withFolder.folderName! } : null;
   return (
     <nav
       aria-label="Menu principal"
@@ -29,7 +33,14 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin, 
       <ActivitiesLink on={active === "atividades"} />
 
       <div className="flex flex-col gap-1">
-        <p className="mb-1.5 text-[13px] text-[#A9A7BD]">Seus projetos</p>
+        {folder ? (
+          <Link href={`/pasta/${folder.id}`} className="mb-1.5 flex items-center gap-1.5 text-[13px] text-[#A9A7BD] no-underline hover:text-white">
+            <FolderIcon size={14} />
+            {folder.name}
+          </Link>
+        ) : (
+          <p className="mb-1.5 text-[13px] text-[#A9A7BD]">Seus projetos</p>
+        )}
         {projects.map((p) => {
           const on = p.id === activeProjectId;
           return (
@@ -47,7 +58,7 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin, 
           );
         })}
         <Link
-          href="/#novo-projeto"
+          href={folder ? `/pasta/${folder.id}#novo-projeto` : "/#novo-projeto"}
           className="mt-1.5 rounded-[10px] border-[1.5px] border-dashed border-[#57557A] px-3 py-2.5 text-[#D6D4E3] no-underline hover:bg-[#25233A]"
         >
           + Novo projeto
