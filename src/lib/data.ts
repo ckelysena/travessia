@@ -346,22 +346,38 @@ export async function getPeopleToChoose(): Promise<{ id: string; name: string }[
 export async function getTools(projectId: string): Promise<import("@/lib/types").Tool[]> {
   if (MOCK) return (await import("@/lib/mock")).mockTools();
   const { supabase } = await requireUser();
-  const { data } = await supabase
-    .from("tools")
-    .select("id, name, category, description, link, status, origin, author_id, created_at")
-    .eq("project_id", projectId)
-    .neq("status", "discarded")
-    .order("created_at");
-  return (data ?? []).map((t) => ({
+  const cols = "id, name, category, description, link, status, origin, author_id, created_at";
+  // shared_id só existe depois da migration 20261213170000; sem ela, a consulta antiga.
+  let res = await supabase.from("tools").select(`${cols}, shared_id`).eq("project_id", projectId).neq("status", "discarded").order("created_at");
+  if (res.error) res = (await supabase.from("tools").select(cols).eq("project_id", projectId).neq("status", "discarded").order("created_at")) as typeof res;
+  const data = (res.data ?? []) as Array<Record<string, string> & { shared_id?: string | null }>;
+
+  // Ferramentas registradas na tela inicial para vários projetos: em quantos estão.
+  const sharedIds = [...new Set(data.map((t) => t.shared_id).filter((x): x is string => !!x))];
+  const shared = new Map<string, { all: boolean; projects: number }>();
+  if (sharedIds.length) {
+    const [{ data: items }, { data: copies }] = await Promise.all([
+      supabase.from("shared_items").select("id, all_projects").in("id", sharedIds),
+      supabase.from("tools").select("shared_id, projects!inner(deleted_at)").in("shared_id", sharedIds).is("projects.deleted_at", null),
+    ]);
+    for (const it of items ?? []) shared.set(it.id, { all: it.all_projects, projects: 0 });
+    for (const c of copies ?? []) {
+      const s = shared.get(c.shared_id as string);
+      if (s) s.projects += 1;
+    }
+  }
+
+  return data.map((t) => ({
     id: t.id,
     name: t.name,
     category: t.category,
     description: t.description,
     link: t.link,
-    status: t.status,
-    origin: t.origin,
+    status: t.status as import("@/lib/types").ItemStatus,
+    origin: t.origin as import("@/lib/types").ItemOrigin,
     authorId: t.author_id,
     createdAt: t.created_at,
+    shared: t.shared_id ? shared.get(t.shared_id) : undefined,
   }));
 }
 

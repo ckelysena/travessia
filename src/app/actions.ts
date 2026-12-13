@@ -224,13 +224,47 @@ const refreshTools = (projectId: string) => {
   refresh(projectId);
 };
 
-export async function proposeTool(projectId: string, formData: FormData) {
+// Ideia ou ferramenta registrada na tela inicial para todos os projetos ou alguns.
+// O banco (share_item) cria um registro em cada projeto escolhido, pendente de
+// aprovação de quem organiza aquele projeto, sempre com o nome de quem registrou.
+async function shareItem(kind: "idea" | "tool", formData: FormData) {
   const { supabase } = await requireUser();
-  const fields = toolFields(formData);
-  if (!fields.name) return;
-  const { error } = await supabase.from("tools").insert({ project_id: projectId, ...fields });
-  if (error && !repeatedId(error)) throw new Error("Não foi possível registrar a ferramenta.");
-  refreshTools(projectId);
+  const all = formData.get("all") === "1";
+  const projects = all ? [] : formData.getAll("projects").map(String).filter(Boolean);
+  const anchor = kind === "idea" ? "ideia" : "ferramenta";
+  let title: string;
+  let body: string;
+  let category = "";
+  let link = "";
+  if (kind === "idea") {
+    title = String(formData.get("title") ?? "").trim().slice(0, 200);
+    body = String(formData.get("body") ?? "").trim().slice(0, 20000);
+  } else {
+    const f = toolFields(formData);
+    ({ name: title, description: body, category, link } = f);
+  }
+  if (!title) redirect(`/?abrir=${anchor}#nova-${anchor}`);
+  if (!all && projects.length === 0) redirect(`/?abrir=${anchor}&aviso=sem-projeto#nova-${anchor}`);
+  const { data, error } = await supabase.rpc("share_item", {
+    p_kind: kind,
+    p_title: title,
+    p_body: body,
+    p_category: category,
+    p_link: link,
+    p_all: all,
+    p_projects: projects,
+  });
+  if (error) throw new Error(kind === "idea" ? "Não foi possível registrar a ideia." : "Não foi possível registrar a ferramenta.");
+  revalidatePath("/", "layout");
+  redirect(`/?registrado=${anchor}&n=${Number(data ?? 0)}${all ? "&todos=1" : ""}`);
+}
+
+export async function shareIdea(formData: FormData) {
+  await shareItem("idea", formData);
+}
+
+export async function shareTool(formData: FormData) {
+  await shareItem("tool", formData);
 }
 
 export async function editTool(projectId: string, toolId: string, formData: FormData) {

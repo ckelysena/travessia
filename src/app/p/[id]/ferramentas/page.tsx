@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
-import { deleteTool, editTool, proposeTool, setToolStatus } from "@/app/actions";
+import { deleteTool, editTool, setToolStatus } from "@/app/actions";
 import { getMe, getProjectContext, getTools } from "@/lib/data";
-import { organizerOf, plural, shortDate } from "@/lib/format";
+import { plural, shortDate } from "@/lib/format";
 import type { Tool } from "@/lib/types";
-import { SubmitButton } from "@/components/submit-button";
+import { TOOL_CATALOG } from "@/lib/tool-catalog";
 
-const CATEGORIES = ["Banco de dados", "Integração", "Automação", "Hospedagem", "Inteligência artificial", "Pagamentos", "Relatórios", "Design", "Comunicação"];
+const CATEGORIES = [...TOOL_CATALOG.map((g) => g.category), "Integração", "Relatórios", "Design"];
 const field = "rounded-xl border-[1.5px] border-campo bg-cartao px-3.5 font-normal";
 
 function ToolFields({ tool, categories }: { tool?: Tool; categories: string[] }) {
@@ -42,7 +42,6 @@ export default async function ToolsPage({ params }: PageProps<"/p/[id]/ferrament
   const { id } = await params;
   const [ctx, account, tools] = await Promise.all([getProjectContext(id), getMe(), getTools(id)]);
   const canModerate = ctx.me.role === "organizer" || account.isAdmin;
-  const organizer = organizerOf(Object.values(ctx.people));
   const people = ctx.people;
 
   const approved = tools.filter((t) => t.status === "approved");
@@ -71,6 +70,11 @@ export default async function ToolsPage({ params }: PageProps<"/p/[id]/ferrament
           </div>
           {isPending && <span className="text-[13px] font-semibold text-ia-tinta">Aguardando aprovação</span>}
         </div>
+        {t.shared && (
+          <span className="self-start rounded-full bg-fundo px-2.5 py-0.5 text-xs font-semibold text-tinta-suave">
+            {t.shared.all ? "Em todos os projetos" : `Em ${plural(t.shared.projects, "projeto", "projetos")}`}
+          </span>
+        )}
         {t.description && <p className="m-0 text-[15px] whitespace-pre-line">{t.description}</p>}
         {t.link && (
           <a href={t.link} target="_blank" rel="noopener noreferrer" className="self-start text-sm font-semibold break-all text-azul">
@@ -141,22 +145,18 @@ export default async function ToolsPage({ params }: PageProps<"/p/[id]/ferrament
 
       {tools.length === 0 && (
         <p className="m-0 rounded-2xl border border-dashed border-linha p-5 text-tinta-suave">
-          Nenhuma ferramenta ainda. Registre a primeira abaixo.
+          Nenhuma ferramenta ligada a este projeto ainda.
         </p>
       )}
 
-      <form action={proposeTool.bind(null, id)} className="flex flex-col gap-3.5 rounded-[18px] bg-cartao p-5">
-        <h2 className="m-0 text-xl font-bold">Registrar ferramenta</h2>
-        <ToolFields categories={categories} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[13px] text-tinta-suave">
-            {canModerate
-              ? "Fica registrada com seu nome e aparece em Aguardando aprovação. Aprove para entrar na lista."
-              : `Fica registrada com seu nome e entra na lista quando ${organizer?.name ?? "quem organiza"} aprovar.`}
-          </span>
-          <SubmitButton className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Registrar ferramenta</SubmitButton>
-        </div>
-      </form>
+      <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-cartao p-4 text-[15px]">
+        <span className="min-w-0 flex-1">
+          Para cadastrar uma ferramenta, use <strong>Nova ferramenta</strong> na tela inicial e escolha este projeto, alguns ou todos.
+        </span>
+        <Link href="/?abrir=ferramenta#nova-ferramenta" className="flex min-h-11 items-center rounded-xl bg-botao px-5 font-semibold text-sobre-botao no-underline">
+          Nova ferramenta
+        </Link>
+      </p>
     </main>
   );
 }
