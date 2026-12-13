@@ -5,6 +5,7 @@ import { Avatar } from "@/components/avatar";
 import { createTask, reassignTask, requestHandoff, setTaskStatus } from "./actions";
 import { STATUS_NAME, TASK_STATUS } from "@/lib/tasks";
 import type { Task, TaskPerson, TaskStatus } from "@/lib/types";
+import { SubmitButton } from "@/components/submit-button";
 
 const field = "rounded-xl border-[1.5px] border-campo bg-cartao px-3.5 font-normal text-tinta";
 
@@ -87,7 +88,7 @@ export function NewTaskForm({
               : "Como você organiza este projeto, a atividade vai direto para a pessoa."}
         </p>
         <div className="flex flex-wrap gap-2.5">
-          <button className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Criar atividade</button>
+          <SubmitButton pendingLabel="Criando…" className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Criar atividade</SubmitButton>
           <button type="button" onClick={() => ref.current && (ref.current.open = false)} className="min-h-11 rounded-xl border-[1.5px] border-tinta px-5 font-semibold">
             Cancelar
           </button>
