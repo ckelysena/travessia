@@ -4,7 +4,7 @@ import { ChatIcon, ToolIcon, Logo } from "@/components/logo";
 import { signOut } from "@/app/login/actions";
 import { ThemeToggle } from "@/components/theme";
 import type { ProjectLink } from "@/lib/types";
-import { getIncomingTasks, getTrashCount } from "@/lib/data";
+import { getFolders, getIncomingTasks, getTrashCount } from "@/lib/data";
 import { FolderIcon } from "@/components/project-list";
 
 type Props = {
@@ -18,9 +18,6 @@ type Props = {
 
 // Coluna escura do desktop: projetos, IA, fila de aprovação e quem está logado.
 export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin, active }: Props) {
-  // Os projetos ficam dentro de uma pasta (o Brainstorm); o título da lista leva até ela.
-  const withFolder = projects.find((p) => p.folderId && p.folderName);
-  const folder = withFolder ? { id: withFolder.folderId!, name: withFolder.folderName! } : null;
   return (
     <nav
       aria-label="Menu principal"
@@ -32,38 +29,7 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin, 
 
       <ActivitiesLink on={active === "atividades"} />
 
-      <div className="flex flex-col gap-1">
-        {folder ? (
-          <Link href={`/pasta/${folder.id}`} className="mb-1.5 flex items-center gap-1.5 text-[13px] text-[#A9A7BD] no-underline hover:text-white">
-            <FolderIcon size={14} />
-            {folder.name}
-          </Link>
-        ) : (
-          <p className="mb-1.5 text-[13px] text-[#A9A7BD]">Seus projetos</p>
-        )}
-        {projects.map((p) => {
-          const on = p.id === activeProjectId;
-          return (
-            <Link
-              key={p.id}
-              href={`/p/${p.id}`}
-              aria-current={on ? "page" : undefined}
-              className={`flex justify-between gap-2 rounded-[10px] px-3 py-2.5 no-underline ${
-                on ? "bg-[#2E2C45] font-semibold text-white" : "text-[#D6D4E3] hover:bg-[#25233A]"
-              }`}
-            >
-              <span className="truncate">{p.name}</span>
-              <span className={on ? "font-medium text-[#C9C7DA]" : "text-[#A9A7BD]"}>{p.ideas}</span>
-            </Link>
-          );
-        })}
-        <Link
-          href={folder ? `/pasta/${folder.id}#novo-projeto` : "/#novo-projeto"}
-          className="mt-1.5 rounded-[10px] border-[1.5px] border-dashed border-[#57557A] px-3 py-2.5 text-[#D6D4E3] no-underline hover:bg-[#25233A]"
-        >
-          + Novo projeto
-        </Link>
-      </div>
+      <ProjectsNav projects={projects} activeProjectId={activeProjectId} />
 
       {activeProjectId && (
         <Link
@@ -141,6 +107,57 @@ export function PeopleIcon({ size = 18 }: { size?: number }) {
 }
 
 // Atividades fica no menu principal, acima dos projetos. O selo conta os pedidos que esperam você.
+// Projetos agrupados por pasta (Brainstorm, TRAVESSIA...). O nome da pasta leva até ela.
+async function ProjectsNav({ projects, activeProjectId }: { projects: ProjectLink[]; activeProjectId?: string }) {
+  const folders = await getFolders();
+  const loose = projects.filter((p) => !folders.some((f) => f.id === p.folderId));
+  const groups = [
+    ...folders.map((f) => ({ key: f.id, folder: f as { id: string; name: string } | null, items: projects.filter((p) => p.folderId === f.id) })),
+    ...(loose.length || !folders.length ? [{ key: "soltos", folder: null, items: loose }] : []),
+  ];
+  // "+ Novo projeto" abre o formulário na pasta do projeto aberto (ou na primeira pasta).
+  const current = folders.find((f) => f.id === projects.find((p) => p.id === activeProjectId)?.folderId) ?? folders[0];
+  return (
+    <div className="flex flex-col gap-1">
+      {groups.map((g, i) => (
+        <div key={g.key} className={`flex flex-col gap-1 ${i > 0 ? "mt-3" : ""}`}>
+          {g.folder ? (
+            <Link href={`/pasta/${g.folder.id}`} className="mb-1.5 flex items-center gap-1.5 text-[13px] text-[#A9A7BD] no-underline hover:text-white">
+              <FolderIcon size={14} />
+              {g.folder.name}
+            </Link>
+          ) : (
+            <p className="mb-1.5 text-[13px] text-[#A9A7BD]">Seus projetos</p>
+          )}
+          {g.items.map((p) => {
+            const on = p.id === activeProjectId;
+            return (
+              <Link
+                key={p.id}
+                href={`/p/${p.id}`}
+                aria-current={on ? "page" : undefined}
+                className={`flex justify-between gap-2 rounded-[10px] px-3 py-2.5 no-underline ${
+                  on ? "bg-[#2E2C45] font-semibold text-white" : "text-[#D6D4E3] hover:bg-[#25233A]"
+                }`}
+              >
+                <span className="truncate">{p.name}</span>
+                <span className={on ? "font-medium text-[#C9C7DA]" : "text-[#A9A7BD]"}>{p.ideas}</span>
+              </Link>
+            );
+          })}
+          {g.folder && g.items.length === 0 && <p className="m-0 px-3 py-1 text-sm text-[#A9A7BD]">Nenhum projeto ainda</p>}
+        </div>
+      ))}
+      <Link
+        href={current ? `/pasta/${current.id}#novo-projeto` : "/#novo-projeto"}
+        className="mt-1.5 rounded-[10px] border-[1.5px] border-dashed border-[#57557A] px-3 py-2.5 text-[#D6D4E3] no-underline hover:bg-[#25233A]"
+      >
+        + Novo projeto
+      </Link>
+    </div>
+  );
+}
+
 async function ActivitiesLink({ on }: { on: boolean }) {
   const incoming = await getIncomingTasks();
   return (

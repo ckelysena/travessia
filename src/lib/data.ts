@@ -297,15 +297,16 @@ export async function getProjectEvents(projectId: string): Promise<ProjectEvent[
     .from("activity_log")
     .select("id, action, actor_id, before, after, idea_id, created_at")
     .eq("project_id", projectId)
-    .in("action", ["deleted", "moved", "moved_out", "tool_deleted", "project_edited", "project_restored"])
+    .in("action", ["deleted", "moved", "moved_out", "tool_deleted", "project_edited", "project_restored", "project_folder"])
     .order("created_at", { ascending: false })
     .limit(15);
   return (data ?? [])
     .filter((e) => e.action !== "deleted" || !e.idea_id) // só ideias inteiras apagadas
     .map((e) => {
       const b = (e.before ?? {}) as { title?: string; body?: string; name?: string };
-      const a = (e.after ?? {}) as { title?: string; name?: string };
-      const title = e.action.startsWith("project_") ? a.name ?? b.name ?? "" : b.title ?? a.title ?? b.name ?? b.body ?? "";
+      const a = (e.after ?? {}) as { title?: string; name?: string; folder?: string };
+      let title = e.action.startsWith("project_") ? a.name ?? b.name ?? "" : b.title ?? a.title ?? b.name ?? b.body ?? "";
+      if (e.action === "project_folder" && a.folder) title += `” para “${a.folder}`;
       return { id: e.id, actorId: e.actor_id, action: e.action, title, createdAt: e.created_at };
     });
 }

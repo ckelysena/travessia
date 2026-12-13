@@ -6,7 +6,7 @@ import { IdeaCard } from "@/components/idea-card";
 import { SparkIcon } from "@/components/logo";
 import { MobileTop } from "@/components/mobile-top";
 import { createInvite } from "@/app/actions";
-import { getMe, getProjectContext, getProjectEvents, getTools, MOCK, requireUser } from "@/lib/data";
+import { getFolders, getMe, getProjectContext, getProjectEvents, getTools, MOCK, requireUser } from "@/lib/data";
 import { ToolIcon } from "@/components/logo";
 import { ProjectSettings } from "./project-settings";
 import { plural, shortDate } from "@/lib/format";
@@ -37,7 +37,7 @@ async function getInviteUrl(projectId: string) {
 export default async function ProjectPage({ params, searchParams }: PageProps<"/p/[id]">) {
   const { id } = await params;
   const { filtro } = await searchParams;
-  const [ctx, account, events, tools] = await Promise.all([getProjectContext(id), getMe(), getProjectEvents(id), getTools(id)]);
+  const [ctx, account, events, tools, folders] = await Promise.all([getProjectContext(id), getMe(), getProjectEvents(id), getTools(id), getFolders()]);
   const isOrganizer = ctx.me.role === "organizer" || account.isAdmin;
   const inviteUrl = isOrganizer ? await getInviteUrl(id) : null;
   const people = Object.values(ctx.people);
@@ -79,7 +79,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     </div>
   );
 
-  const EVENT = { deleted: "excluiu a ideia", moved: "trouxe de outro projeto a ideia", moved_out: "moveu para outro projeto a ideia", tool_deleted: "excluiu a ferramenta", project_edited: "editou o projeto", project_restored: "restaurou da Lixeira o projeto" } as Record<string, string>;
+  const EVENT = { deleted: "excluiu a ideia", moved: "trouxe de outro projeto a ideia", moved_out: "moveu para outro projeto a ideia", tool_deleted: "excluiu a ferramenta", project_edited: "editou o projeto", project_restored: "restaurou da Lixeira o projeto", project_folder: "mudou de pasta o projeto" } as Record<string, string>;
   const toolsApproved = tools.filter((t) => t.status === "approved").length;
   const toolsPending = tools.length - toolsApproved;
   const toolsBox = (
@@ -125,7 +125,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             </p>
             {ctx.project.description && <p className="mt-1.5 text-[15px]">{ctx.project.description}</p>}
           </div>
-          {isOrganizer && <ProjectSettings project={ctx.project} />}
+          {isOrganizer && <ProjectSettings project={ctx.project} folders={folders} folderId={ctx.myProjects.find((p) => p.id === id)?.folderId} />}
           {pendingTotal > 0 && (
             <Link
               href={`/p/${id}/aprovar`}
@@ -186,7 +186,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               : "Escolha uma ideia na coluna ao lado para ler, contribuir e ver o histórico."}
           </p>
         </div>
-        {isOrganizer && <ProjectSettings project={ctx.project} />}
+        {isOrganizer && <ProjectSettings project={ctx.project} folders={folders} folderId={ctx.myProjects.find((p) => p.id === id)?.folderId} />}
         {isOrganizer && pendingTotal > 0 && (
           <Link
             href={`/p/${id}/aprovar`}

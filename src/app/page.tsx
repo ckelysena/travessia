@@ -4,7 +4,8 @@ import { MobileNav } from "@/components/mobile-nav";
 import { MobileTop } from "@/components/mobile-top";
 import { getFolders, getMe, getMyProjects, getPeopleToChoose, getTrash } from "@/lib/data";
 import { plural } from "@/lib/format";
-import { restoreProject } from "./actions";
+import { createFolder, restoreProject } from "./actions";
+import { SubmitButton } from "@/components/submit-button";
 import { NewProjectForm } from "@/components/new-project-form";
 import { FolderIcon, ProjectList } from "@/components/project-list";
 
@@ -25,7 +26,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <main className="flex max-w-[760px] flex-col gap-6 px-5 pt-6 pb-10 lg:px-8 lg:pt-7">
           <div>
             <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Seus projetos</h1>
-            <p className="mt-1.5 text-tinta-suave">Olá, {me.name.split(" ")[0]}. {folders.length ? "Abra o Brainstorm para ver os projetos ou criar um novo." : "Escolha um projeto ou crie um novo."}</p>
+            <p className="mt-1.5 text-tinta-suave">Olá, {me.name.split(" ")[0]}. {folders.length ? "Abra uma pasta para ver os projetos ou criar um novo." : "Escolha um projeto ou crie um novo."}</p>
           </div>
 
           {justTrashed && (
@@ -81,6 +82,22 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           )}
 
           {folders.length === 0 && <NewProjectForm me={me} people={people} />}
+
+          {me.isAdmin && folders.length > 0 && (
+            <details className="rounded-[18px] bg-cartao p-5">
+              <summary className="cursor-pointer text-lg font-bold">+ Nova pasta</summary>
+              <form action={createFolder} className="mt-4 flex flex-col gap-3.5">
+                <label className="flex flex-col gap-1.5 font-semibold">
+                  Nome da pasta
+                  <input name="name" required maxLength={120} className="h-12 rounded-xl border-[1.5px] border-campo px-3.5 font-normal" />
+                </label>
+                <p className="m-0 text-[13px] text-tinta-suave">
+                  Só o administrador cria pastas. Para colocar um projeto numa pasta, abra o projeto e use “Editar projeto”.
+                </p>
+                <SubmitButton pendingLabel="Criando…" className="min-h-11 self-start rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Criar pasta</SubmitButton>
+              </form>
+            </details>
+          )}
         </main>
       </div>
       <MobileNav />
