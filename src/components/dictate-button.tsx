@@ -77,14 +77,74 @@ export function DictateButton({
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const rec = useRef<Recognition | null>(null);
+  // A pessoa ainda quer gravar? (o navegador encerra sozinho depois de uma pausa; aí religamos)
+  const wanted = useRef(false);
+  const heard = useRef(false);
 
-  useEffect(() => () => rec.current?.abort(), []);
+  useEffect(
+    () => () => {
+      wanted.current = false;
+      rec.current?.abort();
+    },
+    [],
+  );
   useEffect(() => onListeningChange?.(listening), [listening, onListeningChange]);
   useEffect(() => {
-    if (stopKey) rec.current?.abort();
+    if (!stopKey) return;
+    wanted.current = false;
+    rec.current?.abort();
   }, [stopKey]);
 
-  const stop = () => rec.current?.stop();
+  const stop = () => {
+    wanted.current = false;
+    rec.current?.stop();
+  };
+
+  // Uma rodada curta de escuta (continuous = false). Rodadas curtas funcionam bem no Safari do
+  // iPhone, onde o modo contínuo às vezes não devolve texto nenhum.
+  const listen = (Ctor: RecognitionCtor, first: boolean) => {
+    const r = new Ctor();
+    r.lang = "pt-BR";
+    r.continuous = false;
+    r.interimResults = true;
+    const base = getValue();
+    let failed = false;
+    // Refaz o texto da rodada a cada resultado: evita repetir trechos (o Safari às vezes reenvia).
+    r.onresult = (e) => {
+      let said = "";
+      for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript;
+      if (said.trim()) heard.current = true;
+      setValue(join(base, said));
+    };
+    r.onerror = (e) => {
+      if (e.error === "aborted") return;
+      // "no-speech" no meio da gravação só quer dizer pausa: continua ouvindo.
+      if (e.error === "no-speech" && heard.current) return;
+      failed = true;
+      wanted.current = false;
+      setMessage(ERRORS[e.error] ?? `Não consegui ouvir agora (${e.error}). Tente de novo.`);
+    };
+    r.onend = () => {
+      if (rec.current === r) rec.current = null;
+      if (wanted.current && !failed) {
+        listen(Ctor, false);
+        return;
+      }
+      wanted.current = false;
+      setListening(false);
+      if (!failed && !heard.current) setMessage(ERRORS["no-speech"]);
+    };
+    rec.current = r;
+    try {
+      r.start();
+      if (first) setListening(true);
+    } catch {
+      rec.current = null;
+      wanted.current = false;
+      setListening(false);
+      setMessage("Não consegui ligar o microfone. Tente de novo.");
+    }
+  };
 
   const start = () => {
     setMessage(null);
@@ -93,32 +153,9 @@ export function DictateButton({
       setMessage(UNSUPPORTED);
       return;
     }
-    const r = new Ctor();
-    r.lang = "pt-BR";
-    r.continuous = true;
-    r.interimResults = true;
-    const base = getValue();
-    // Refaz o texto inteiro a cada resultado: evita repetir trechos (o Safari às vezes reenvia).
-    r.onresult = (e) => {
-      let said = "";
-      for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript;
-      setValue(join(base, said));
-    };
-    r.onerror = (e) => {
-      if (e.error !== "aborted") setMessage(ERRORS[e.error] ?? "Não consegui ouvir agora. Tente de novo.");
-    };
-    r.onend = () => {
-      rec.current = null;
-      setListening(false);
-    };
-    rec.current = r;
-    try {
-      r.start();
-      setListening(true);
-    } catch {
-      rec.current = null;
-      setMessage("Não consegui ligar o microfone. Tente de novo.");
-    }
+    wanted.current = true;
+    heard.current = false;
+    listen(Ctor, true);
   };
 
   return (
