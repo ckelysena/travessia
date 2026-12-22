@@ -5,12 +5,13 @@ import type { ProjectLink } from "@/lib/types";
 import { TOOL_CATALOG } from "@/lib/tool-catalog";
 import { IdeaFields } from "@/app/p/[id]/nova/idea-fields";
 import { SubmitButton } from "@/components/submit-button";
+import { AttachmentForm } from "@/components/attachment-form";
 
 type FolderRef = { id: string; name: string };
 const field = "rounded-xl border-[1.5px] border-campo bg-cartao px-3.5 font-normal";
 
 // "Onde colocar": todos os projetos (inclusive os que forem criados depois) ou só alguns.
-function ProjectChooser({ projects, folders, name }: { projects: ProjectLink[]; folders: FolderRef[]; name: string }) {
+export function ProjectChooser({ projects, folders, name }: { projects: ProjectLink[]; folders: FolderRef[]; name: string }) {
   const [mode, setMode] = useState<"all" | "some">("all");
   const groups = [
     ...folders.map((f) => ({ key: f.id, label: f.name, list: projects.filter((p) => p.folderId === f.id) })),
@@ -139,13 +140,16 @@ export function ShareForms({
   folders,
   shareIdea,
   shareTool,
+  attachments,
   open,
 }: {
   projects: ProjectLink[];
   folders: FolderRef[];
   shareIdea: (formData: FormData) => Promise<void>;
   shareTool: (formData: FormData) => Promise<void>;
-  open?: "ideia" | "ferramenta";
+  // Ausente enquanto a migration dos anexos não rodou.
+  attachments?: { userId: string; used: number };
+  open?: "ideia" | "ferramenta" | "anexo";
 }) {
   if (projects.length === 0) return null;
   return (
@@ -180,6 +184,20 @@ export function ShareForms({
           <SubmitButton className="min-h-11 self-start rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Registrar ferramenta</SubmitButton>
         </form>
       </details>
+      {attachments && (
+        <details id="novo-anexo" open={open === "anexo"} className={card}>
+          <summary className={summary}>
+            {plus}
+            <span className="flex flex-col">
+              Novo anexo
+              <span className="text-[13px] font-normal text-tinta-suave">Para todos os projetos ou alguns</span>
+            </span>
+          </summary>
+          <AttachmentForm {...attachments}>
+            <ProjectChooser projects={projects} folders={folders} name="anexo" />
+          </AttachmentForm>
+        </details>
+      )}
     </div>
   );
 }

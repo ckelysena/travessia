@@ -6,8 +6,8 @@ import { IdeaCard } from "@/components/idea-card";
 import { SparkIcon } from "@/components/logo";
 import { MobileTop } from "@/components/mobile-top";
 import { createInvite } from "@/app/actions";
-import { getFolders, getMe, getProjectContext, getProjectEvents, getTools, MOCK, requireUser } from "@/lib/data";
-import { ToolIcon } from "@/components/logo";
+import { getAttachments, getFolders, getMe, getProjectContext, getProjectEvents, getTools, MOCK, requireUser } from "@/lib/data";
+import { ClipIcon, ToolIcon } from "@/components/logo";
 import { ProjectSettings } from "./project-settings";
 import { plural, shortDate } from "@/lib/format";
 
@@ -37,7 +37,7 @@ async function getInviteUrl(projectId: string) {
 export default async function ProjectPage({ params, searchParams }: PageProps<"/p/[id]">) {
   const { id } = await params;
   const { filtro } = await searchParams;
-  const [ctx, account, events, tools, folders] = await Promise.all([getProjectContext(id), getMe(), getProjectEvents(id), getTools(id), getFolders()]);
+  const [ctx, account, events, tools, folders, files] = await Promise.all([getProjectContext(id), getMe(), getProjectEvents(id), getTools(id), getFolders(), getAttachments(id)]);
   const isOrganizer = ctx.me.role === "organizer" || account.isAdmin;
   const inviteUrl = isOrganizer ? await getInviteUrl(id) : null;
   const people = Object.values(ctx.people);
@@ -79,7 +79,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     </div>
   );
 
-  const EVENT = { deleted: "excluiu a ideia", moved: "trouxe de outro projeto a ideia", moved_out: "moveu para outro projeto a ideia", tool_deleted: "excluiu a ferramenta", project_edited: "editou o projeto", project_restored: "restaurou da Lixeira o projeto", project_folder: "mudou de pasta o projeto" } as Record<string, string>;
+  const EVENT = { deleted: "excluiu a ideia", moved: "trouxe de outro projeto a ideia", moved_out: "moveu para outro projeto a ideia", tool_deleted: "excluiu a ferramenta", attachment_deleted: "excluiu o anexo", project_edited: "editou o projeto", project_restored: "restaurou da Lixeira o projeto", project_folder: "mudou de pasta o projeto" } as Record<string, string>;
   const toolsApproved = tools.filter((t) => t.status === "approved").length;
   const toolsPending = tools.length - toolsApproved;
   const toolsBox = (
@@ -91,6 +91,22 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           {tools.length === 0
             ? "Registre as partes técnicas que o projeto vai precisar."
             : `${plural(toolsApproved, "ferramenta", "ferramentas")}${toolsPending ? `, ${plural(toolsPending, "esperando aprovação", "esperando aprovação")}` : ""}`}
+        </span>
+      </span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+    </Link>
+  );
+
+  const filesPending = files?.filter((f) => f.status === "pending").length ?? 0;
+  const filesBox = files && (
+    <Link href={`/p/${id}/anexos`} className="flex items-center gap-3 rounded-[18px] bg-cartao p-4 text-tinta no-underline hover:ring-2 hover:ring-tinta">
+      <span className="grid size-[38px] shrink-0 place-items-center rounded-[11px] bg-fundo"><ClipIcon size={20} /></span>
+      <span className="min-w-0 flex-1">
+        <strong className="block font-display text-lg">Anexos</strong>
+        <span className="text-sm text-tinta-suave">
+          {files.length === 0
+            ? "Documentos, imagens e planilhas do projeto."
+            : `${plural(files.length - filesPending, "anexo", "anexos")}${filesPending ? `, ${filesPending} esperando aprovação` : ""}`}
         </span>
       </span>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
@@ -161,6 +177,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             )}
           </div>
           {toolsBox}
+          {filesBox}
           {team}
           {eventsBox}
         </div>
@@ -197,6 +214,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           </Link>
         )}
         {toolsBox}
+        {filesBox}
         {team}
         {eventsBox}
       </main>

@@ -151,3 +151,16 @@ export type TrashedProject = {
   ideas: number;
   canRestore: boolean;
 };
+
+// Arquivo ligado a um projeto. O mesmo arquivo pode estar em vários.
+export type Attachment = {
+  linkId: string; // a ligação com este projeto
+  id: string; // o arquivo
+  name: string;
+  size: number;
+  description: string;
+  status: ItemStatus;
+  authorId: string;
+  createdAt: string;
+  shared?: { all: boolean; projects: number };
+};

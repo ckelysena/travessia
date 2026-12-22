@@ -297,7 +297,7 @@ export async function getProjectEvents(projectId: string): Promise<ProjectEvent[
     .from("activity_log")
     .select("id, action, actor_id, before, after, idea_id, created_at")
     .eq("project_id", projectId)
-    .in("action", ["deleted", "moved", "moved_out", "tool_deleted", "project_edited", "project_restored", "project_folder"])
+    .in("action", ["deleted", "moved", "moved_out", "tool_deleted", "project_edited", "project_restored", "project_folder", "attachment_deleted"])
     .order("created_at", { ascending: false })
     .limit(15);
   return (data ?? [])
@@ -494,4 +494,49 @@ export const getTrashCount = cache(async (): Promise<number> => {
   } catch {
     return 0;
   }
+});
+
+// Espaço ocupado pelos anexos, em bytes. null = a migration dos anexos ainda não rodou.
+export async function getAttachmentsUsage(): Promise<number | null> {
+  if (MOCK) return 37 * 1024 * 1024;
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("attachments_usage");
+  return error ? null : Number(data ?? 0);
+}
+
+// Anexos do projeto. null = a migration dos anexos ainda não rodou.
+export const getAttachments = cache(async (projectId: string): Promise<import("@/lib/types").Attachment[] | null> => {
+  if (MOCK) return (await import("@/lib/mock")).mockAttachments();
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("project_attachments")
+    .select("id, status, created_at, attachments!inner(id, file_name, size_bytes, description, author_id, all_projects)")
+    .eq("project_id", projectId)
+    .order("created_at", { ascending: false });
+  if (error) return null;
+  type File = { id: string; file_name: string; size_bytes: number; description: string; author_id: string; all_projects: boolean };
+  const rows = (data ?? []).map((r) => ({ ...r, file: r.attachments as unknown as File }));
+  const counts = new Map<string, number>();
+  if (rows.length) {
+    const { data: links } = await supabase
+      .from("project_attachments")
+      .select("attachment_id, projects!inner(deleted_at)")
+      .in("attachment_id", rows.map((r) => r.file.id))
+      .is("projects.deleted_at", null);
+    for (const l of links ?? []) counts.set(l.attachment_id, (counts.get(l.attachment_id) ?? 0) + 1);
+  }
+  return rows.map((r) => {
+    const projects = counts.get(r.file.id) ?? 1;
+    return {
+      linkId: r.id,
+      id: r.file.id,
+      name: r.file.file_name,
+      size: Number(r.file.size_bytes),
+      description: r.file.description,
+      status: r.status as ItemStatus,
+      authorId: r.file.author_id,
+      createdAt: r.created_at,
+      shared: r.file.all_projects || projects > 1 ? { all: r.file.all_projects, projects } : undefined,
+    };
+  });
 });

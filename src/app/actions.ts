@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getMe, requireUser, type ItemStatus } from "@/lib/data";
+import { getMe, MOCK, requireUser, type ItemStatus } from "@/lib/data";
+import { ATTACHMENTS_BUCKET } from "@/lib/attachments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const refresh = (projectId: string) => revalidatePath(`/p/${projectId}`, "layout");
@@ -288,4 +289,48 @@ export async function deleteTool(projectId: string, toolId: string) {
   const { error } = await supabase.from("tools").delete().eq("id", toolId);
   if (error) throw new Error("Só quem organiza o projeto ou o administrador pode excluir ferramentas.");
   refreshTools(projectId);
+}
+
+// ---------- Anexos ----------
+// O navegador sobe os arquivos direto para o Supabase (a Vercel só aceita 4,5 MB
+// por envio) e depois chama esta função, que liga os arquivos aos projetos.
+export async function registerAttachments(input: {
+  files: { path: string; name: string }[];
+  description: string;
+  all: boolean;
+  projects: string[];
+}): Promise<{ ok: true; projects: number } | { ok: false }> {
+  if (MOCK) return { ok: true, projects: 3 };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("share_attachments", {
+    p_files: input.files.map(({ path, name }) => ({ path: String(path), name: String(name) })),
+    p_description: String(input.description ?? ""),
+    p_all: input.all === true,
+    p_projects: input.all === true ? [] : input.projects.map(String),
+  });
+  if (error) {
+    console.error("share_attachments", error.message);
+    return { ok: false };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, projects: Number(data ?? 0) };
+}
+
+export async function approveAttachment(projectId: string, linkId: string) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("approve_attachment", { p_link: linkId });
+  if (error) throw new Error("Só quem organiza o projeto ou o administrador pode aprovar anexos.");
+  refresh(projectId);
+}
+
+export async function removeAttachment(projectId: string, linkId: string) {
+  const { supabase } = await requireUser();
+  const { data: path, error } = await supabase.rpc("remove_attachment", { p_link: linkId });
+  if (error) throw new Error("Só quem organiza o projeto ou o administrador pode excluir este anexo.");
+  // Saiu do último projeto: apaga o arquivo e libera o espaço.
+  if (path) {
+    const { error: gone } = await createAdminClient().storage.from(ATTACHMENTS_BUCKET).remove([path as string]);
+    if (gone) console.error("anexo sem dono no storage", path, gone.message);
+  }
+  refresh(projectId);
 }
