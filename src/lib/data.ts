@@ -404,7 +404,8 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
     supabase
       .from("activity_log")
       .select("id, actor_id, action, project_id, after, created_at")
-      .not("task_id", "is", null)
+      // Pelo nome da ação: quando a atividade é excluída, task_id fica vazio, e o histórico precisa continuar.
+      .like("action", "task_%")
       .order("created_at", { ascending: false })
       .limit(60),
   ]);

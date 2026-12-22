@@ -3,8 +3,8 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "@/components/avatar";
-import { createTask, editTask, reassignTask, requestHandoff, setTaskStatus } from "./actions";
-import { canEdit, canMove, canRemovePeople, isEveryone, joinNames, STATUS_NAME, TASK_STATUS } from "@/lib/tasks";
+import { createTask, deleteTask, editTask, reassignTask, requestHandoff, setTaskStatus } from "./actions";
+import { canDelete, canEdit, canMove, canRemovePeople, isEveryone, joinNames, STATUS_NAME, TASK_STATUS } from "@/lib/tasks";
 import type { Task, TaskPerson, TaskStatus } from "@/lib/types";
 
 const field = "rounded-xl border-[1.5px] border-campo bg-cartao px-3.5 font-normal text-tinta";
@@ -201,24 +201,72 @@ export function NewTaskForm({ options, defaultProject }: { options: TaskFormOpti
 }
 
 // ---------------------------------------------------------------------------
-// Editar
+// Editar e excluir
 // ---------------------------------------------------------------------------
-export function EditTaskButton({ task, options }: { task: Task; options: TaskFormOptions }) {
-  const [open, setOpen] = useState(false);
+const smallAction = "flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] text-[13px] font-semibold hover:bg-sutil";
+
+export function TaskActions({ task, options }: { task: Task; options: TaskFormOptions }) {
+  const [open, setOpen] = useState<"edit" | "delete" | null>(null);
+  const close = () => setOpen(null);
+  const edit = canEdit(options, task);
+  const remove = canDelete(options, task);
+  if (!edit && !remove) return null;
   return (
-    <>
+    <span className="flex gap-1.5 border-t border-linha pt-1.5">
       <button
         type="button"
         aria-label={`Editar “${task.title}”`}
-        onClick={() => setOpen(true)}
-        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-[10px] border-[1.5px] border-campo px-2.5 text-[13px] font-semibold"
+        onClick={() => setOpen("edit")}
+        className={smallAction}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" /></svg>
         Editar
       </button>
+      {remove && (
+        <button type="button" aria-label={`Excluir “${task.title}”`} onClick={() => setOpen("delete")} className={`${smallAction} text-erro`}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg>
+          Excluir
+        </button>
+      )}
       {/* Fora do cartão: dentro dele, arrastar o cartão atrapalharia selecionar o texto. */}
-      {open && createPortal(<EditTaskDialog task={task} options={options} onClose={() => setOpen(false)} />, document.body)}
-    </>
+      {open === "edit" && createPortal(<EditTaskDialog task={task} options={options} onClose={close} />, document.body)}
+      {open === "delete" && createPortal(<DeleteTaskDialog task={task} options={options} onClose={close} />, document.body)}
+    </span>
+  );
+}
+
+function DeleteTaskDialog({ task, options, onClose }: { task: Task; options: TaskFormOptions; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => dialog.current?.close();
+  const { busy, error, onSubmit } = useSave(() => deleteTask(task.id), "Não deu para excluir a atividade. Tente de novo.", close);
+  const others = task.doing.filter((id) => id !== options.meId).map((id) => options.people.find((p) => p.id === id)?.name.split(" ")[0] ?? "Alguém");
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      aria-labelledby="excluir-atividade"
+      className="m-auto w-[min(460px,calc(100vw-24px))] rounded-[18px] bg-cartao p-0 text-tinta backdrop:bg-[rgba(20,19,30,0.45)]"
+    >
+      <form onSubmit={onSubmit} className="flex flex-col gap-4 p-6">
+        <h2 id="excluir-atividade" className="m-0 text-2xl font-bold">Excluir atividade?</h2>
+        <p className="m-0 [overflow-wrap:anywhere]">
+          “{task.title}” será apagada{others.length > 0 ? ` também para ${isEveryone(task.doing, options.available) ? "toda a equipe" : joinNames(others)}` : ""}. Não dá para recuperar depois; o histórico guarda quem excluiu.
+        </p>
+        {error && <p role="alert" className="m-0 text-sm font-semibold text-erro">{error}</p>}
+        <div className="flex flex-wrap gap-2.5">
+          <button type="button" autoFocus onClick={close} className="min-h-11 rounded-xl border-[1.5px] border-tinta px-5 font-semibold">
+            Cancelar
+          </button>
+          <button disabled={busy} aria-busy={busy} className="min-h-11 rounded-xl border-[1.5px] border-erro px-5 font-semibold text-erro disabled:opacity-60">
+            {busy ? "Excluindo…" : "Excluir atividade"}
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 
@@ -422,10 +470,7 @@ export function KanbanBoard({
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="shrink-0 stroke-tinta-suave" strokeWidth="2" strokeLinecap="round" role="img" aria-label="Só a pessoa ou quem organiza move"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
           )}
         </span>
-        <span className="flex items-start justify-between gap-2">
-          <strong className="min-w-0 text-[15px] leading-snug [overflow-wrap:anywhere]">{t.title}</strong>
-          {canEdit(options, t) && <EditTaskButton task={t} options={options} />}
-        </span>
+        <strong className="text-[15px] leading-snug [overflow-wrap:anywhere]">{t.title}</strong>
         <span className="text-xs text-tinta-suave">
           {projectShort[t.projectId]}
           {t.ideaTitle ? ` · ${t.ideaTitle}` : ""}
@@ -449,6 +494,7 @@ export function KanbanBoard({
         ) : (
           <span className="text-xs text-tinta-suave lg:hidden">Só quem está fazendo ou quem organiza move este cartão.</span>
         )}
+        <TaskActions task={t} options={options} />
       </article>
     );
   };
