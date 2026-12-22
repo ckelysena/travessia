@@ -1,5 +1,5 @@
 import { KanbanBoard } from "../client";
-import { IncomingRequests, shortProject, TasksHeader, TasksHistory } from "../parts";
+import { formOptions, IncomingRequests, shortProject, TasksHeader, TasksHistory } from "../parts";
 import { getTasksBoard } from "@/lib/data";
 import { pickProject } from "@/lib/tasks";
 
@@ -19,7 +19,7 @@ export default async function TasksBoardPage({ searchParams }: PageProps<"/ativi
         lead="As atividades de todos os projetos num só quadro. Arraste um cartão para outra coluna para mudar a situação (no celular, toque no destino). Cada mudança fica no histórico, com seu nome."
       />
       <IncomingRequests board={board} project={project} />
-      <KanbanBoard tasks={tasks} people={board.people} meId={board.me.id} moderated={board.moderated} projectShort={projectShort} />
+      <KanbanBoard tasks={tasks} people={board.people} options={formOptions(board)} projectShort={projectShort} />
       <TasksHistory board={board} project={project} title="Últimas mudanças" />
     </main>
   );

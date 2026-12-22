@@ -389,9 +389,15 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
   const [{ data: tasks }, { data: profiles }, { data: projects }, { data: ideas }, { data: roles }, { data: log }] = await Promise.all([
     supabase
       .from("tasks")
-      .select("id, project_id, idea_id, title, status, owner_id, author_id, handoff_to, handoff_note, handoff_at, created_at")
-      .order("created_at", { ascending: true }),
-    supabase.from("profiles").select("id, display_name, color").order("display_name"),
+      .select("id, project_id, idea_id, title, status, author_id, created_at, task_people(user_id, state, invited_by, replaces, note, created_at)")
+      .order("created_at", { ascending: true })
+      .order("created_at", { referencedTable: "task_people", ascending: true }),
+    // Quem teve o acesso bloqueado sai de todos os projetos; aqui basta saber se está em algum.
+    supabase
+      .from("profiles")
+      .select("id, display_name, color, project_members(project_id)")
+      .order("display_name")
+      .limit(1, { referencedTable: "project_members" }),
     supabase.from("projects").select("id, name, folder_id, folders(name)").is("deleted_at", null).order("created_at", { ascending: true }),
     supabase.from("ideas").select("id, project_id, title").eq("status", "approved").order("created_at", { ascending: true }),
     supabase.from("project_members").select("project_id").eq("user_id", userId).eq("role", "organizer"),
@@ -419,14 +425,15 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
       ideaTitle: t.idea_id ? ideaTitle.get(t.idea_id) ?? null : null,
       title: t.title,
       status: t.status,
-      ownerId: t.owner_id,
       authorId: t.author_id,
-      handoffTo: t.handoff_to,
-      handoffNote: t.handoff_note,
-      handoffAt: t.handoff_at,
+      doing: t.task_people.filter((p) => p.state === "active").map((p) => p.user_id),
+      invites: t.task_people
+        .filter((p) => p.state === "invited")
+        .map((p) => ({ to: p.user_id, by: p.invited_by, replaces: p.replaces, note: p.note, at: p.created_at })),
       createdAt: t.created_at,
     })),
     people,
+    available: (profiles ?? []).filter((p) => p.id === userId || p.project_members.length > 0).map((p) => p.id),
     projects: projects ?? [],
     ideas: (ideas ?? []).filter((i) => alive.has(i.project_id)).map((i) => ({ id: i.id, projectId: i.project_id, title: i.title })),
     moderated: me.isAdmin ? (projects ?? []).map((p) => p.id) : (roles ?? []).map((r) => r.project_id),
@@ -436,6 +443,7 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
       action: e.action,
       projectId: e.project_id,
       after: (e.after ?? {}) as Record<string, string | null>,
+      people: (e.after as { people?: string[] } | null)?.people,
       createdAt: e.created_at,
     })),
   };
@@ -446,7 +454,11 @@ export const getIncomingTasks = cache(async (): Promise<number> => {
   if (MOCK) return 1;
   try {
     const { supabase, userId } = await requireUser();
-    const { count } = await supabase.from("tasks").select("id", { count: "exact", head: true }).eq("handoff_to", userId);
+    const { count } = await supabase
+      .from("task_people")
+      .select("task_id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("state", "invited");
     return count ?? 0;
   } catch {
     return 0;

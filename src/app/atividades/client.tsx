@@ -1,37 +1,189 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { Avatar } from "@/components/avatar";
-import { createTask, reassignTask, requestHandoff, setTaskStatus } from "./actions";
-import { STATUS_NAME, TASK_STATUS } from "@/lib/tasks";
+import { createTask, editTask, reassignTask, requestHandoff, setTaskStatus } from "./actions";
+import { canEdit, canMove, canRemovePeople, isEveryone, joinNames, STATUS_NAME, TASK_STATUS } from "@/lib/tasks";
 import type { Task, TaskPerson, TaskStatus } from "@/lib/types";
-import { SubmitButton } from "@/components/submit-button";
 
 const field = "rounded-xl border-[1.5px] border-campo bg-cartao px-3.5 font-normal text-tinta";
+
+export type TaskFormOptions = {
+  meId: string;
+  people: TaskPerson[];
+  available: string[];
+  projects: { id: string; name: string }[];
+  ideas: { id: string; projectId: string; title: string }[];
+  moderated: string[];
+};
+
+// ---------------------------------------------------------------------------
+// Campos da atividade: os mesmos para criar e para editar
+// ---------------------------------------------------------------------------
+function TaskFields({ options, task, defaultProject, submit, busy, error, onCancel }: {
+  options: TaskFormOptions;
+  task?: Task;
+  defaultProject: string;
+  submit: { label: string; pending: string };
+  busy: boolean;
+  error: string;
+  onCancel: () => void;
+}) {
+  const { meId, projects, ideas, moderated, available } = options;
+  // Quem já está de saída (esperando um aceite) começa desmarcada, para salvar sem desfazer a passagem.
+  const start = useMemo(() => {
+    if (!task) return [meId];
+    const leaving = task.invites.map((i) => i.replaces);
+    return [...task.doing.filter((id) => !leaving.includes(id)), ...task.invites.map((i) => i.to)];
+  }, [task, meId]);
+  const [project, setProject] = useState(task?.projectId ?? (defaultProject || projects[0]?.id || ""));
+  const [chosen, setChosen] = useState<string[]>(start);
+
+  const people = options.people.filter((p) => available.includes(p.id) || start.includes(p.id));
+  const canRemove = !task || canRemovePeople(options, task);
+  const locked = (id: string) => {
+    if (canRemove || id === meId || !start.includes(id)) return false;
+    return task?.invites.find((i) => i.to === id)?.by !== meId;
+  };
+  const all = people.every((p) => chosen.includes(p.id));
+  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+
+  const projectIdeas = ideas.filter((i) => i.projectId === project);
+  // A ideia ligada pode não estar mais na lista (só as aprovadas aparecem); sem isto, salvar desligaria.
+  if (task?.ideaId && project === task.projectId && !projectIdeas.some((i) => i.id === task.ideaId)) {
+    projectIdeas.unshift({ id: task.ideaId, projectId: project, title: task.ideaTitle ?? "Ideia ligada hoje" });
+  }
+
+  const known = task ? [...task.doing, ...task.invites.map((i) => i.to)] : [];
+  const added = chosen.filter((id) => id !== meId && !known.includes(id));
+  const isRequest = added.length > 0 && !moderated.includes(project);
+  const plural = added.length > 1;
+  const hint =
+    chosen.length === 0
+      ? "Marque pelo menos uma pessoa."
+      : isRequest
+        ? `Vai como pedido: ${plural ? "cada pessoa marcada precisa" : "a pessoa marcada precisa"} aceitar.${
+            chosen.includes(meId) || task ? "" : " Até alguém aceitar, a atividade fica com você."
+          }`
+        : added.length > 0
+          ? `Como você organiza este projeto, a atividade vai direto para ${plural ? "as pessoas marcadas" : "a pessoa marcada"}.`
+          : chosen.length > 1
+            ? "É uma atividade só, feita em conjunto. Tudo fica no histórico."
+            : chosen[0] === meId
+              ? "A atividade fica com você. Tudo fica no histórico."
+              : "Tudo fica no histórico.";
+
+  return (
+    <>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        O que precisa ser feito
+        <textarea name="title" required rows={2} maxLength={200} defaultValue={task?.title} placeholder="Ex.: Escrever os textos do tour" className={`py-2.5 ${field}`} />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Projeto
+        <select name="projectId" value={project} onChange={(e) => setProject(e.target.value)} className={`h-11 ${field}`}>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Ideia (opcional)
+        <select name="ideaId" defaultValue={project === task?.projectId ? task.ideaId ?? "" : ""} key={project} className={`h-11 ${field}`}>
+          <option value="">Nenhuma</option>
+          {projectIdeas.map((i) => (
+            <option key={i.id} value={i.id}>{i.title}</option>
+          ))}
+        </select>
+      </label>
+      <fieldset className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
+        <legend className="mb-1.5 p-0 text-sm font-semibold">Quem vai fazer (uma ou mais pessoas)</legend>
+        {people.length > 1 && (
+          <label className={personChip(all)}>
+            <input
+              type="checkbox"
+              checked={all}
+              onChange={() => setChosen(all ? people.filter((p) => locked(p.id) || p.id === meId).map((p) => p.id) : people.map((p) => p.id))}
+              className="peer sr-only"
+            />
+            <span className="grid size-7 place-items-center rounded-full bg-sutil text-sm" aria-hidden="true">{all ? "✓" : "+"}</span>
+            Todos
+          </label>
+        )}
+        {people.map((p) => {
+          const on = chosen.includes(p.id);
+          const stuck = locked(p.id);
+          return (
+            <label key={p.id} title={stuck ? "Só quem criou ou quem organiza pode tirar" : undefined} className={`${personChip(on)} ${stuck ? "cursor-not-allowed opacity-70" : ""}`}>
+              <input type="checkbox" name={stuck ? undefined : "people"} value={p.id} checked={on} disabled={stuck} onChange={() => toggle(p.id)} className="sr-only" />
+              {stuck && <input type="hidden" name="people" value={p.id} />}
+              <Avatar initials={p.initials} color={p.color} size={28} />
+              {p.id === meId ? `${p.name} (você)` : p.name}
+              {on && <span aria-hidden="true">✓</span>}
+            </label>
+          );
+        })}
+      </fieldset>
+      {isRequest && (
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Recado para quem recebe
+          <textarea name="note" rows={2} maxLength={1000} placeholder="Por que essa pessoa? O que já foi feito?" className={`py-2.5 ${field}`} />
+        </label>
+      )}
+      <p aria-live="polite" className={`m-0 text-[13px] ${chosen.length === 0 ? "font-semibold text-erro" : "text-tinta-suave"}`}>{hint}</p>
+      {error && <p role="alert" className="m-0 text-sm font-semibold text-erro">{error}</p>}
+      <div className="flex flex-wrap gap-2.5">
+        <button disabled={busy || chosen.length === 0} aria-busy={busy} className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao disabled:opacity-60">
+          {busy ? submit.pending : submit.label}
+        </button>
+        <button type="button" onClick={onCancel} className="min-h-11 rounded-xl border-[1.5px] border-tinta px-5 font-semibold">
+          Cancelar
+        </button>
+      </div>
+    </>
+  );
+}
+
+// Envia sem o React limpar os campos: se der erro, o que a pessoa escreveu continua lá.
+function useSave(save: (fd: FormData) => Promise<void>, failure: string, done: () => void) {
+  const [busy, start] = useTransition();
+  const [error, setError] = useState("");
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy) return;
+    const fd = new FormData(e.currentTarget);
+    setError("");
+    start(async () => {
+      try {
+        await save(fd);
+        done();
+      } catch {
+        setError(failure);
+      }
+    });
+  };
+  return { busy, error, onSubmit };
+}
+
+const personChip = (on: boolean) =>
+  `flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[1.5px] py-1.5 pr-3.5 pl-1.5 text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-azul ${
+    on ? "border-azul bg-azul-fundo" : "border-campo"
+  }`;
 
 // ---------------------------------------------------------------------------
 // Nova atividade
 // ---------------------------------------------------------------------------
-export function NewTaskForm({
-  meId,
-  people,
-  projects,
-  ideas,
-  moderated,
-  defaultProject,
-}: {
-  meId: string;
-  people: TaskPerson[];
-  projects: { id: string; name: string }[];
-  ideas: { id: string; projectId: string; title: string }[];
-  moderated: string[];
-  defaultProject: string;
-}) {
+export function NewTaskForm({ options, defaultProject }: { options: TaskFormOptions; defaultProject: string }) {
   const ref = useRef<HTMLDetailsElement>(null);
-  const [project, setProject] = useState(defaultProject || projects[0]?.id || "");
-  const [forId, setForId] = useState(meId);
-  const projectIdeas = ideas.filter((i) => i.projectId === project);
-  const isRequest = forId !== meId && !moderated.includes(project);
+  const [round, setRound] = useState(0); // recomeça os campos depois de criar
+  const close = () => {
+    if (ref.current) ref.current.open = false;
+  };
+  const { busy, error, onSubmit } = useSave(createTask, "Não deu para criar a atividade. Tente de novo.", () => {
+    close();
+    setRound((r) => r + 1);
+  });
 
   return (
     <details ref={ref} className="group">
@@ -39,62 +191,57 @@ export function NewTaskForm({
         + Nova atividade
       </summary>
       <form
-        action={async (fd) => {
-          await createTask(fd);
-          if (ref.current) ref.current.open = false;
-        }}
+        onSubmit={onSubmit}
         className="fixed inset-x-3 top-24 z-40 flex max-h-[calc(100dvh-120px)] flex-col gap-3 overflow-y-auto rounded-[18px] bg-cartao p-5 shadow-[0_12px_28px_rgba(20,19,30,0.25)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-3 sm:w-[440px]"
       >
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          O que precisa ser feito
-          <input name="title" required maxLength={200} placeholder="Ex.: Escrever os textos do tour" className={`h-11 ${field}`} />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Projeto
-          <select name="projectId" value={project} onChange={(e) => setProject(e.target.value)} className={`h-11 ${field}`}>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Ideia (opcional)
-          <select name="ideaId" defaultValue="" key={project} className={`h-11 ${field}`}>
-            <option value="">Nenhuma</option>
-            {projectIdeas.map((i) => (
-              <option key={i.id} value={i.id}>{i.title}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Quem vai fazer
-          <select name="forId" value={forId} onChange={(e) => setForId(e.target.value)} className={`h-11 ${field}`}>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>{p.id === meId ? `${p.name} (você)` : p.name}</option>
-            ))}
-          </select>
-        </label>
-        {isRequest && (
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            Recado para quem recebe
-            <textarea name="note" rows={2} maxLength={1000} placeholder="Por que essa pessoa? O que já foi feito?" className={`py-2.5 ${field}`} />
-          </label>
-        )}
-        <p className="m-0 text-[13px] text-tinta-suave">
-          {forId === meId
-            ? "A atividade fica com você. Tudo fica no histórico."
-            : isRequest
-              ? "Vai como pedido: a atividade fica com você até a pessoa aceitar."
-              : "Como você organiza este projeto, a atividade vai direto para a pessoa."}
-        </p>
-        <div className="flex flex-wrap gap-2.5">
-          <SubmitButton pendingLabel="Criando…" className="min-h-11 rounded-xl bg-botao px-5 font-semibold text-sobre-botao">Criar atividade</SubmitButton>
-          <button type="button" onClick={() => ref.current && (ref.current.open = false)} className="min-h-11 rounded-xl border-[1.5px] border-tinta px-5 font-semibold">
-            Cancelar
-          </button>
-        </div>
+        <TaskFields key={`${round}-${defaultProject}`} options={options} defaultProject={defaultProject} submit={{ label: "Criar atividade", pending: "Criando…" }} busy={busy} error={error} onCancel={close} />
       </form>
     </details>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Editar
+// ---------------------------------------------------------------------------
+export function EditTaskButton({ task, options }: { task: Task; options: TaskFormOptions }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Editar “${task.title}”`}
+        onClick={() => setOpen(true)}
+        className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-[10px] border-[1.5px] border-campo px-2.5 text-[13px] font-semibold"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" /></svg>
+        Editar
+      </button>
+      {/* Fora do cartão: dentro dele, arrastar o cartão atrapalharia selecionar o texto. */}
+      {open && createPortal(<EditTaskDialog task={task} options={options} onClose={() => setOpen(false)} />, document.body)}
+    </>
+  );
+}
+
+function EditTaskDialog({ task, options, onClose }: { task: Task; options: TaskFormOptions; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => dialog.current?.close();
+  const { busy, error, onSubmit } = useSave((fd) => editTask(task.id, fd), "Não deu para salvar as mudanças. Tente de novo.", close);
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      aria-labelledby="editar-atividade"
+      className="m-auto w-[min(560px,calc(100vw-24px))] rounded-[18px] bg-cartao p-0 text-tinta backdrop:bg-[rgba(20,19,30,0.45)]"
+    >
+      <form onSubmit={onSubmit} className="flex flex-col gap-3 p-6">
+        <h2 id="editar-atividade" className="m-0 text-2xl font-bold">Editar atividade</h2>
+        <TaskFields options={options} task={task} defaultProject="" submit={{ label: "Salvar mudanças", pending: "Salvando…" }} busy={busy} error={error} onCancel={close} />
+      </form>
+    </dialog>
   );
 }
 
@@ -105,19 +252,21 @@ export function PassButton({
   task,
   projectName,
   people,
+  fromId,
   direct = false,
   className,
 }: {
-  task: Pick<Task, "id" | "title" | "ownerId">;
+  task: Task;
   projectName: string;
   people: TaskPerson[];
+  fromId: string; // de quem é a parte que está sendo passada
   direct?: boolean;
   className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [to, setTo] = useState("");
   const [pending, start] = useTransition();
-  const options = people.filter((p) => p.id !== task.ownerId);
+  const options = people.filter((p) => !task.doing.includes(p.id));
 
   return (
     <>
@@ -139,7 +288,7 @@ export function PassButton({
         <form
           action={(fd) =>
             start(async () => {
-              await (direct ? reassignTask(task.id, fd) : requestHandoff(task.id, fd));
+              await (direct ? reassignTask(task.id, fromId, fd) : requestHandoff(task.id, fd));
               dialog.current?.close();
             })
           }
@@ -150,11 +299,12 @@ export function PassButton({
             <p className="m-0 text-sm text-tinta-suave">
               {direct
                 ? `Como você organiza ${projectName}, a atividade vai direto para a pessoa. Fica registrado no histórico.`
-                : `Pode ser qualquer pessoa do app. Se ela ainda não participa de ${projectName}, entra como colaboradora ao aceitar. Até lá, a atividade continua com você.`}
+                : `Pode ser qualquer pessoa do app. Se ela ainda não participa de ${projectName}, entra como colaboradora ao aceitar. Até lá, a atividade continua com você.${task.doing.length > 1 ? " As outras pessoas continuam na atividade." : ""}`}
             </p>
           </div>
           <fieldset className="m-0 flex max-h-[42vh] flex-col gap-1.5 overflow-y-auto border-0 p-0 sm:flex-row sm:flex-wrap">
             <legend className="mb-1.5 font-semibold">Para quem?</legend>
+            {options.length === 0 && <p className="m-0 text-sm text-tinta-suave">Todas as pessoas já estão nesta atividade.</p>}
             {options.map((p) => (
               <label
                 key={p.id}
@@ -194,16 +344,15 @@ export function PassButton({
 export function KanbanBoard({
   tasks,
   people,
-  meId,
-  moderated,
+  options,
   projectShort,
 }: {
   tasks: Task[];
   people: Record<string, TaskPerson>;
-  meId: string;
-  moderated: string[];
+  options: TaskFormOptions;
   projectShort: Record<string, string>;
 }) {
+  const { meId } = options;
   const [moved, setMoved] = useState<Record<string, TaskStatus>>({});
   const [who, setWho] = useState("");
   const [drag, setDrag] = useState<string | null>(null);
@@ -213,9 +362,10 @@ export function KanbanBoard({
   const [, start] = useTransition();
 
   const list = useMemo(() => tasks.map((t) => ({ ...t, status: moved[t.id] ?? t.status })), [tasks, moved]);
-  const owners = [...new Set(tasks.map((t) => t.ownerId))].map((id) => people[id]).filter(Boolean);
-  const shown = list.filter((t) => !who || t.ownerId === who);
-  const can = (t: Task) => t.ownerId === meId || moderated.includes(t.projectId);
+  const owners = [...new Set(tasks.flatMap((t) => t.doing))].map((id) => people[id]).filter(Boolean);
+  const shown = list.filter((t) => !who || t.doing.includes(who));
+  const can = (t: Task) => canMove(options, t);
+  const name = (id: string) => (id === meId ? "Você" : people[id]?.name.split(" ")[0] ?? "Alguém");
 
   const move = (t: Task, to: TaskStatus) => {
     setDrag(null);
@@ -237,9 +387,10 @@ export function KanbanBoard({
     `flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ${on ? "border-2 border-tinta bg-cartao" : "border-[1.5px] border-campo"}`;
 
   const card = (t: Task & { status: TaskStatus }) => {
-    const owner = people[t.ownerId];
+    const ids = [...t.doing].sort((a, b) => Number(b === meId) - Number(a === meId)); // você primeiro
+    const doing = ids.map((id) => people[id]).filter(Boolean);
+    const names = isEveryone(t.doing, options.available) ? "Todos" : doing.length === 1 && doing[0].id !== meId ? doing[0].name : joinNames(ids.map(name));
     const ok = can(t);
-    const pendingTo = t.handoffTo ? people[t.handoffTo] : undefined;
     return (
       <article
         key={t.id}
@@ -254,12 +405,16 @@ export function KanbanBoard({
           setOver(null);
         }}
         className={`flex flex-col gap-2 rounded-[14px] bg-cartao p-3.5 ${ok ? "cursor-grab" : ""} ${drag === t.id ? "opacity-45" : t.status === "done" ? "opacity-80" : ""}`}
-        style={{ boxShadow: `inset 4px 0 0 ${owner?.color ?? "#9A99AA"}` }}
+        style={{ boxShadow: `inset 4px 0 0 ${doing[0]?.color ?? "#9A99AA"}` }}
       >
         <span className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2 text-[13px] font-semibold">
-            {owner && <Avatar initials={owner.initials} color={owner.color} size={26} />}
-            <span className="truncate">{t.ownerId === meId ? "Você" : owner?.name ?? "Alguém"}</span>
+            <span className="flex shrink-0 -space-x-1">
+              {doing.slice(0, 4).map((p) => (
+                <span key={p.id} className="rounded-full ring-2 ring-cartao"><Avatar initials={p.initials} color={p.color} size={26} /></span>
+              ))}
+            </span>
+            <span className="truncate" title={names}>{names}</span>
           </span>
           {ok ? (
             <svg width="18" height="18" viewBox="0 0 24 24" className="hidden shrink-0 fill-tinta-suave lg:block" role="img" aria-label="Pode arrastar"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
@@ -267,16 +422,19 @@ export function KanbanBoard({
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="shrink-0 stroke-tinta-suave" strokeWidth="2" strokeLinecap="round" role="img" aria-label="Só a pessoa ou quem organiza move"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
           )}
         </span>
-        <strong className="text-[15px] leading-snug">{t.title}</strong>
+        <span className="flex items-start justify-between gap-2">
+          <strong className="min-w-0 text-[15px] leading-snug [overflow-wrap:anywhere]">{t.title}</strong>
+          {canEdit(options, t) && <EditTaskButton task={t} options={options} />}
+        </span>
         <span className="text-xs text-tinta-suave">
           {projectShort[t.projectId]}
           {t.ideaTitle ? ` · ${t.ideaTitle}` : ""}
         </span>
-        {pendingTo && (
-          <span className="self-start rounded-full border-[1.5px] border-dashed border-azul px-2.5 py-0.5 text-xs font-bold text-azul-tinta">
-            Passando para {pendingTo.id === meId ? "você" : pendingTo.name.split(" ")[0]}, aguardando aceite
+        {t.invites.map((i) => (
+          <span key={i.to} className="self-start rounded-full border-[1.5px] border-dashed border-azul px-2.5 py-0.5 text-xs font-bold text-azul-tinta">
+            {i.replaces ? "Passando para" : "Pedido para"} {i.to === meId ? "você" : name(i.to)}, aguardando aceite
           </span>
-        )}
+        ))}
         {ok ? (
           <span className="flex gap-1.5">
             {TASK_STATUS.filter((s) => s.key !== t.status).map((s) => {
@@ -289,7 +447,7 @@ export function KanbanBoard({
             })}
           </span>
         ) : (
-          <span className="text-xs text-tinta-suave lg:hidden">Só {owner?.name.split(" ")[0] ?? "a pessoa"} ou quem organiza move este cartão.</span>
+          <span className="text-xs text-tinta-suave lg:hidden">Só quem está fazendo ou quem organiza move este cartão.</span>
         )}
       </article>
     );

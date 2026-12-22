@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { cancelHandoff, setTaskStatus } from "./actions";
-import { PassButton } from "./client";
-import { IncomingRequests, shortProject, TasksHeader, TasksHistory } from "./parts";
+import { EditTaskButton, PassButton } from "./client";
+import { formOptions, IncomingRequests, shortProject, TasksHeader, TasksHistory } from "./parts";
 import { getTasksBoard } from "@/lib/data";
-import { firstName, NEXT_STATUS, pickProject, STATUS_NAME } from "@/lib/tasks";
+import { canEdit, canMove, firstName, isEveryone, joinNames, NEXT_STATUS, pickProject, STATUS_NAME } from "@/lib/tasks";
 import { plural, shortDate } from "@/lib/format";
 import type { Task, TaskPerson } from "@/lib/types";
 
@@ -21,30 +21,36 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
   const teamTab = sp.ver === "equipe";
   const me = board.me.id;
   const projectName = new Map(board.projects.map((p) => [p.id, p.name]));
-  const everyone = Object.values(board.people).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const options = formOptions(board);
+  const everyone = options.people.filter((p) => board.available.includes(p.id));
+  const viewer = { meId: me, moderated: board.moderated };
   const tasks = board.tasks.filter((t) => !project || t.projectId === project);
 
   // Uma coluna por pessoa que tem atividade (ou pedido chegando); você primeiro.
   const ids = new Set<string>([me]);
   for (const t of tasks) {
-    ids.add(t.ownerId);
-    if (t.handoffTo) ids.add(t.handoffTo);
+    for (const id of t.doing) ids.add(id);
+    for (const i of t.invites) ids.add(i.to);
   }
   const lanes = [...ids]
     .map((id) => board.people[id])
     .filter((p): p is TaskPerson => !!p)
     .sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : a.name.localeCompare(b.name, "pt-BR")));
 
-  const mine = tasks.filter((t) => t.ownerId === me && t.status !== "done").length;
+  const mine = tasks.filter((t) => t.doing.includes(me) && t.status !== "done").length;
   const where = (t: Task) => `${shortProject(projectName.get(t.projectId) ?? "")}${t.ideaTitle ? ` · ${t.ideaTitle}` : ""}`;
   const meta = (t: Task) => `Criada por ${t.authorId === me ? "você" : firstName(board.people[t.authorId])} em ${shortDate(t.createdAt)}`;
 
   const card = (t: Task, lane: TaskPerson) => {
-    const ghost = t.ownerId !== lane.id; // pedido chegando para esta pessoa
-    const mineTask = t.ownerId === me;
+    const arriving = t.invites.find((i) => i.to === lane.id); // pedido chegando para esta pessoa
+    const ghost = !!arriving;
+    const mineLane = lane.id === me;
     const canModerate = board.moderated.includes(t.projectId);
-    const to = t.handoffTo ? board.people[t.handoffTo] : undefined;
-    const from = board.people[t.ownerId];
+    const name = (id: string) => (id === me ? "você" : firstName(board.people[id]));
+    const others = t.doing.filter((id) => id !== lane.id);
+    const together = isEveryone(t.doing, board.available) ? "Todos fazem juntos" : others.length ? `Junto com ${joinNames(others.map(name))}` : "";
+    const waiting = t.invites.filter((i) => !i.replaces || i.replaces === lane.id);
+    const passing = t.invites.some((i) => i.replaces === lane.id);
     return (
       <article
         key={`${lane.id}-${t.id}`}
@@ -55,43 +61,51 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
           <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${CHIP[t.status]}`}>{STATUS_NAME[t.status]}</span>
           <span className="text-right text-xs text-tinta-suave">{where(t)}</span>
         </span>
-        <strong className="text-[15px] leading-snug">{t.title}</strong>
-        {ghost ? (
+        <span className="flex items-start justify-between gap-2">
+          <strong className="min-w-0 text-[15px] leading-snug [overflow-wrap:anywhere]">{t.title}</strong>
+          {!ghost && canEdit(viewer, t) && <EditTaskButton task={t} options={options} />}
+        </span>
+        {arriving ? (
           <>
-            {t.handoffNote && <span className="text-[13px] text-tinta-suave">“{t.handoffNote}”</span>}
-            <span className="text-[13px] font-semibold text-azul-tinta">Chegando de {firstName(from)}, aguardando aceite</span>
+            {arriving.note && <span className="text-[13px] text-tinta-suave">“{arriving.note}”</span>}
+            <span className="text-[13px] font-semibold text-azul-tinta">{arriving.replaces ? `Chegando de ${name(arriving.replaces)}` : `Pedido de ${name(arriving.by ?? "")} para fazer junto`}, aguardando aceite</span>
           </>
         ) : (
-          <span className="text-[13px] text-tinta-suave">{meta(t)}</span>
+          <>
+            <span className="text-[13px] text-tinta-suave">{meta(t)}</span>
+            {together && <span className="text-[13px] font-semibold">{together}</span>}
+          </>
         )}
-        {!ghost && to && (
-          <span className="flex items-center justify-between gap-2 text-[13px] font-semibold text-azul-tinta">
-            Passando para {to.id === me ? "você" : firstName(to)}, aguardando aceite
-            {(mineTask || canModerate) && (
-              <form action={cancelHandoff.bind(null, t.id)}>
+        {!ghost && waiting.map((i) => (
+          <span key={i.to} className="flex items-center justify-between gap-2 text-[13px] font-semibold text-azul-tinta">
+            {i.replaces ? "Passando para" : "Pedido para"} {name(i.to)}, aguardando aceite
+            {(i.by === me || i.replaces === me || t.authorId === me || canModerate) && (
+              <form action={cancelHandoff.bind(null, t.id, i.to)}>
                 <button className="min-h-9 rounded-[10px] border-[1.5px] border-campo px-2.5 text-[13px] font-semibold text-tinta">Desfazer</button>
               </form>
             )}
           </span>
-        )}
-        {!ghost && !to && (mineTask || canModerate) && (
+        ))}
+        {!ghost && !passing && canMove(viewer, t) && (
           <span className="flex gap-1.5">
-            {mineTask ? (
+            {mineLane ? (
               <PassButton
                 task={t}
                 projectName={projectName.get(t.projectId) ?? "o projeto"}
                 people={everyone}
+                fromId={lane.id}
                 className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-tinta text-sm font-semibold"
               />
-            ) : (
+            ) : canModerate ? (
               <PassButton
                 task={t}
                 direct
                 projectName={projectName.get(t.projectId) ?? "o projeto"}
                 people={everyone}
+                fromId={lane.id}
                 className="flex min-h-10 flex-1 items-center justify-center rounded-[10px] border-[1.5px] border-campo text-sm font-semibold"
               />
-            )}
+            ) : null}
             <form action={setTaskStatus.bind(null, t.id, NEXT_STATUS[t.status].to)} className="flex flex-1">
               <button className="min-h-10 flex-1 rounded-[10px] bg-sutil text-sm font-semibold">{NEXT_STATUS[t.status].label}</button>
             </form>
@@ -115,7 +129,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
         board={board}
         view="pessoas"
         project={project}
-        lead="Quem está fazendo o quê, em todos os projetos. Cada pessoa tem sua coluna, na sua cor. Para passar uma atividade, a outra pessoa precisa aceitar."
+        lead="Quem está fazendo o quê, em todos os projetos. Cada pessoa tem sua coluna, na sua cor; uma atividade de várias pessoas aparece na coluna de cada uma. Para passar uma atividade, a outra pessoa precisa aceitar."
       />
       <IncomingRequests board={board} project={project} />
 
@@ -133,8 +147,8 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
       ) : (
         <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(250px,1fr))]">
           {lanes.map((lane) => {
-            const own = tasks.filter((t) => t.ownerId === lane.id);
-            const coming = tasks.filter((t) => t.handoffTo === lane.id);
+            const own = tasks.filter((t) => t.doing.includes(lane.id));
+            const coming = tasks.filter((t) => t.invites.some((i) => i.to === lane.id));
             const open = own.filter((t) => t.status !== "done").length;
             const hideOnPhone = !teamTab && lane.id !== me;
             return (

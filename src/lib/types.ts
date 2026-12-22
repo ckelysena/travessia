@@ -115,13 +115,14 @@ export type Task = {
   ideaTitle: string | null;
   title: string;
   status: TaskStatus;
-  ownerId: string;
   authorId: string;
-  handoffTo: string | null;
-  handoffNote: string;
-  handoffAt: string | null;
+  doing: string[]; // quem está fazendo (uma, várias ou todas as pessoas)
+  invites: TaskInvite[]; // quem foi chamada e ainda não respondeu
   createdAt: string;
 };
+
+// "replaces": quem sai da atividade se a pessoa aceitar. Vazio = ela entra junto.
+export type TaskInvite = { to: string; by: string | null; replaces: string | null; note: string; at: string };
 
 export type TaskEvent = {
   id: number;
@@ -129,6 +130,7 @@ export type TaskEvent = {
   action: string;
   projectId: string;
   after: Record<string, string | null>;
+  people?: string[]; // quem entrou, saiu ou foi chamada
   createdAt: string;
 };
 
@@ -136,6 +138,7 @@ export type TasksBoard = {
   me: TaskPerson & { isAdmin: boolean };
   tasks: Task[];
   people: Record<string, TaskPerson>;
+  available: string[]; // quem pode receber atividades (sem os acessos bloqueados)
   projects: { id: string; name: string }[];
   ideas: { id: string; projectId: string; title: string }[];
   moderated: string[];
