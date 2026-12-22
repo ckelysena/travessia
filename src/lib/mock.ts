@@ -148,3 +148,11 @@ export const mockTrash = () => [
   { id: "feira", name: "Feira de bairro", description: "Banca da marca na feira de domingo.", deletedAt: "2026-12-12T15:00:00Z", deletedBy: "Marina Alves", ideas: 5, canRestore: role === "organizer" },
   { id: "news", name: "Newsletter mensal", description: "", deletedAt: "2026-12-09T15:00:00Z", deletedBy: "Diego Rocha", ideas: 2, canRestore: false },
 ];
+
+export function mockAttachments(): import("@/lib/types").Attachment[] {
+  return [
+    { linkId: "l1", id: "x1", name: "Jornada do cliente - versão final.pdf", size: 2_411_000, description: "Mapa que saiu da oficina de novembro.", status: "pending", authorId: "dr", createdAt: "2026-12-20T12:00:00Z", shared: { all: true, projects: 3 } },
+    { linkId: "l2", id: "x2", name: "tela-de-boas-vindas.png", size: 684_000, description: "", status: "approved", authorId: "ma", createdAt: "2026-12-15T12:00:00Z" },
+    { linkId: "l3", id: "x3", name: "Orçamento 2027.xlsx", size: 91_000, description: "Valores por etapa.", status: "approved", authorId: "jp", createdAt: "2026-12-12T12:00:00Z", shared: { all: false, projects: 2 } },
+  ];
+}

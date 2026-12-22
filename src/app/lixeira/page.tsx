@@ -20,7 +20,7 @@ export default async function TrashPage() {
             <Link href="/" className="text-sm text-tinta-suave no-underline hover:text-tinta">← Seus projetos</Link>
             <h1 className="mt-2 mb-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:text-[44px]">Lixeira</h1>
             <p className="mt-1.5 text-tinta-suave">
-              Projetos excluídos ficam guardados aqui com tudo o que tinham: ideias, contribuições, ferramentas, atividades e histórico.
+              Projetos excluídos ficam guardados aqui com tudo o que tinham: ideias, contribuições, ferramentas, anexos, atividades e histórico.
               Restaurar devolve o projeto para a lista do jeito que estava.
             </p>
           </div>

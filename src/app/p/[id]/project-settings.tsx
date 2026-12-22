@@ -45,7 +45,7 @@ export function ProjectSettings({ project, folders = [], folderId }: {
         <form action={trashProject.bind(null, project.id)} className="mt-3 flex w-full flex-col gap-2.5 rounded-2xl bg-erro-fundo p-4">
           <p className="m-0 text-sm text-erro">
             <strong>“{project.name}”</strong> vai para a Lixeira e some da lista de projetos. Nada é apagado: ideias, contribuições,
-            ferramentas, atividades e histórico ficam guardados, e quem organiza ou o administrador pode restaurar tudo pela Lixeira.
+            ferramentas, anexos, atividades e histórico ficam guardados, e quem organiza ou o administrador pode restaurar tudo pela Lixeira.
           </p>
           <button className="min-h-10 self-start rounded-[10px] bg-erro-forte px-4 text-sm font-semibold text-white">Mandar para a Lixeira</button>
         </form>

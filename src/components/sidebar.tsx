@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
-import { ChatIcon, ToolIcon, Logo } from "@/components/logo";
+import { ChatIcon, ClipIcon, ToolIcon, Logo } from "@/components/logo";
 import { signOut } from "@/app/login/actions";
 import { ThemeToggle } from "@/components/theme";
 import type { ProjectLink } from "@/lib/types";
@@ -38,6 +38,15 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin, 
         >
           <ToolIcon />
           Ferramentas
+        </Link>
+      )}
+      {activeProjectId && (
+        <Link
+          href={`/p/${activeProjectId}/anexos`}
+          className="-mt-6 flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 font-semibold text-[#D6D4E3] no-underline hover:bg-[#25233A] hover:text-white"
+        >
+          <ClipIcon />
+          Anexos
         </Link>
       )}
 
