@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { answerHandoff } from "./actions";
-import { NewTaskForm } from "./client";
-import { eventText, firstName } from "@/lib/tasks";
+import { NewTaskForm, type TaskFormOptions } from "./client";
+import { eventText, firstName, joinNames } from "@/lib/tasks";
 import { shortDate } from "@/lib/format";
 import type { TasksBoard } from "@/lib/types";
 
@@ -17,6 +17,13 @@ const BoardIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="5" height="10" rx="1.5" /><rect x="17" y="4" width="4" height="13" rx="1.5" /></svg>
 );
 
+// O que os formulários de criar e editar precisam: você primeiro, depois a equipe em ordem alfabética.
+export function formOptions(board: TasksBoard): TaskFormOptions {
+  const people = Object.values(board.people)
+    .sort((a, b) => (a.id === board.me.id ? -1 : b.id === board.me.id ? 1 : a.name.localeCompare(b.name, "pt-BR")));
+  return { meId: board.me.id, people, available: board.available, projects: board.projects, ideas: board.ideas, moderated: board.moderated };
+}
+
 // Título, nova atividade, troca de visão e filtro por projeto.
 export function TasksHeader({ board, view, project, lead }: { board: TasksBoard; view: "pessoas" | "quadro"; project: string; lead: string }) {
   const q = project ? `?projeto=${project}` : "";
@@ -25,7 +32,6 @@ export function TasksHeader({ board, view, project, lead }: { board: TasksBoard;
   const chip = (on: boolean) =>
     `flex min-h-9 items-center rounded-full px-3 text-sm font-semibold no-underline text-tinta ${on ? "border-2 border-tinta bg-cartao" : "border-[1.5px] border-campo"}`;
   const base = view === "quadro" ? "/atividades/quadro" : "/atividades";
-  const people = Object.values(board.people).sort((a, b) => (a.id === board.me.id ? -1 : b.id === board.me.id ? 1 : a.name.localeCompare(b.name, "pt-BR")));
 
   return (
     <>
@@ -36,11 +42,7 @@ export function TasksHeader({ board, view, project, lead }: { board: TasksBoard;
         </header>
         {board.projects.length > 0 && (
           <NewTaskForm
-            meId={board.me.id}
-            people={people}
-            projects={board.projects}
-            ideas={board.ideas}
-            moderated={board.moderated}
+            options={formOptions(board)}
             defaultProject={project}
           />
         )}
@@ -72,24 +74,27 @@ export function TasksHeader({ board, view, project, lead }: { board: TasksBoard;
 // Pedidos de passagem que esperam a minha resposta.
 export function IncomingRequests({ board, project }: { board: TasksBoard; project: string }) {
   const projectName = new Map(board.projects.map((p) => [p.id, p.name]));
-  const incoming = board.tasks.filter((t) => t.handoffTo === board.me.id && (!project || t.projectId === project));
+  const incoming = board.tasks
+    .filter((t) => !project || t.projectId === project)
+    .flatMap((t) => t.invites.filter((i) => i.to === board.me.id).map((invite) => ({ t, invite })));
   if (incoming.length === 0) return null;
   return (
     <div className="flex flex-col gap-3">
-      {incoming.map((t) => {
-        const from = board.people[t.ownerId];
+      {incoming.map(({ t, invite }) => {
+        const from = board.people[invite.replaces ?? invite.by ?? ""];
+        const others = joinNames(t.doing.map((id) => (id === board.me.id ? "você" : firstName(board.people[id]))));
         return (
           <section key={t.id} aria-label="Pedido de passagem para você" className="flex flex-wrap items-center gap-4 rounded-[18px] border-2 border-dashed border-azul bg-passagem-fundo px-5 py-4">
             {from && <Avatar initials={from.initials} color={from.color} size={40} />}
             <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-              <strong className="text-base">{from?.name ?? "Alguém"} quer passar “{t.title}” para você</strong>
+              <strong className="text-base">{from?.name ?? "Alguém"} {invite.replaces ? `quer passar “${t.title}” para você` : `chamou você para “${t.title}”`}</strong>
               <span className="text-sm text-tinta-suave">
                 {projectName.get(t.projectId)}
                 {t.ideaTitle ? ` · ${t.ideaTitle}` : ""}
-                {t.handoffNote ? ` · “${t.handoffNote}”` : ""}
-                {t.handoffAt ? ` · pedido em ${shortDate(t.handoffAt)}` : ""}
+                {invite.note ? ` · “${invite.note}”` : ""}
+                { ` · pedido em ${shortDate(invite.at)}`}
               </span>
-              <span className="hidden text-[13px] text-tinta-suave sm:block">Se aceitar, ela vai para a sua coluna. Se recusar, continua com {firstName(from)}.</span>
+              <span className="hidden text-[13px] text-tinta-suave sm:block">{invite.replaces ? `Se aceitar, ela vai para a sua coluna. Se recusar, continua com ${others}.` : `Se aceitar, vocês fazem juntos: ${others} e você.`}</span>
             </div>
             <div className="flex flex-wrap items-start gap-2">
               <form action={answerHandoff.bind(null, t.id, true)}>
@@ -120,7 +125,7 @@ export function TasksHistory({ board, project, title }: { board: TasksBoard; pro
   return (
     <section aria-label={title} className="flex max-w-[760px] flex-col gap-2.5">
       <h2 className="m-0 text-[22px] font-bold">{title}</h2>
-      <p className="m-0 text-sm text-tinta-suave">Toda criação, mudança de situação e passagem fica aqui, com quem fez e quando.</p>
+      <p className="m-0 text-sm text-tinta-suave">Toda criação, edição, mudança de situação e passagem fica aqui, com quem fez e quando.</p>
       {events.length === 0 ? (
         <p className="m-0 rounded-[18px] bg-cartao p-5 text-tinta-suave">Nada por aqui ainda.</p>
       ) : (

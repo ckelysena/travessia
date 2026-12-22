@@ -1,4 +1,4 @@
-import type { TaskEvent, TaskPerson, TaskStatus, TasksBoard } from "@/lib/types";
+import type { Task, TaskEvent, TaskPerson, TaskStatus, TasksBoard } from "@/lib/types";
 
 export const TASK_STATUS: { key: TaskStatus; label: string }[] = [
   { key: "todo", label: "A fazer" },
@@ -20,27 +20,52 @@ export function pickProject(board: TasksBoard, projeto: string | string[] | unde
   return board.projects.some((p) => p.id === id) ? id : "";
 }
 
-export function canMove(board: TasksBoard, t: { ownerId: string; projectId: string }) {
-  return t.ownerId === board.me.id || board.moderated.includes(t.projectId);
+type Viewer = { meId: string; moderated: string[] };
+
+// As mesmas regras do banco (migration 20261222230000), para mostrar só o que a pessoa pode fazer.
+export const canMove = (v: Viewer, t: Task) => t.doing.includes(v.meId) || v.moderated.includes(t.projectId);
+export const canEdit = (v: Viewer, t: Task) => canMove(v, t) || t.authorId === v.meId;
+export const canRemovePeople = (v: Viewer, t: Task) => t.authorId === v.meId || v.moderated.includes(t.projectId);
+
+export function joinNames(names: string[]) {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 }
+
+export const isEveryone = (ids: string[], available: string[]) =>
+  available.length > 1 && available.every((id) => ids.includes(id));
 
 // Uma linha do histórico em português simples.
 export function eventText(e: TaskEvent, people: Record<string, TaskPerson>, meId: string) {
   const who = (id?: string | null) => (id === meId ? "você" : firstName(id ? people[id] : undefined));
   const actor = e.actorId === meId ? "Você" : firstName(e.actorId ? people[e.actorId] : undefined);
+  const list = joinNames((e.people ?? []).map(who));
+  const joins = e.after.joins === "true"; // entrou junto, sem ninguém sair
   const title = `“${e.after.title ?? "atividade"}”`;
   const status = (s?: string | null) => (s ? STATUS_NAME[s as TaskStatus] ?? s : "");
   switch (e.action) {
     case "task_created":
-      return `${actor} criou ${title}.`;
+      return (e.people ?? []).some((id) => id !== e.actorId) ? `${actor} criou ${title} para ${list}.` : `${actor} criou ${title}.`;
+    case "task_renamed":
+      return `${actor} mudou o texto de “${e.after.from_title}” para ${title}.`;
+    case "task_project":
+      return `${actor} mudou ${title} do projeto ${e.after.from_project} para ${e.after.to_project}.`;
+    case "task_idea":
+      return e.after.to_idea ? `${actor} ligou ${title} à ideia “${e.after.to_idea}”.` : `${actor} desligou ${title} da ideia.`;
+    case "task_people_added":
+      return `${actor} colocou ${list} em ${title}.`;
+    case "task_people_removed":
+      return `${actor} tirou ${list} de ${title}.`;
+    case "task_invited":
+      return `${actor} chamou ${list} para ${title}.`;
     case "task_status":
       return `${actor} moveu ${title} de ${status(e.after.from_status)} para ${status(e.after.to_status)}.`;
     case "task_handoff_requested":
       return `${actor} pediu para passar ${title} para ${who(e.after.to)}.`;
     case "task_handoff_accepted":
+      if (joins) return `${actor} aceitou participar de ${title}.`;
       return `${actor} aceitou ${title}, passada por ${who(e.after.from)}.`;
     case "task_handoff_refused":
-      return `${actor} recusou ${title}. Continua com ${who(e.after.from)}.${e.after.note ? ` “${e.after.note}”` : ""}`;
+      return `${actor} recusou ${title}.${joins ? "" : ` Continua com ${who(e.after.from)}.`}${e.after.note ? ` “${e.after.note}”` : ""}`;
     case "task_handoff_canceled":
       return `${actor} desfez o pedido de passar ${title}.`;
     case "task_reassigned":
