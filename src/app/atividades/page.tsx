@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { cancelHandoff, setTaskStatus } from "./actions";
-import { EditTaskButton, PassButton } from "./client";
+import { PassButton, TaskActions } from "./client";
 import { formOptions, IncomingRequests, shortProject, TasksHeader, TasksHistory } from "./parts";
 import { getTasksBoard } from "@/lib/data";
-import { canEdit, canMove, firstName, isEveryone, joinNames, NEXT_STATUS, pickProject, STATUS_NAME } from "@/lib/tasks";
+import { canMove, firstName, isEveryone, joinNames, NEXT_STATUS, pickProject, STATUS_NAME } from "@/lib/tasks";
 import { plural, shortDate } from "@/lib/format";
 import type { Task, TaskPerson } from "@/lib/types";
 
@@ -23,7 +23,6 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
   const projectName = new Map(board.projects.map((p) => [p.id, p.name]));
   const options = formOptions(board);
   const everyone = options.people.filter((p) => board.available.includes(p.id));
-  const viewer = { meId: me, moderated: board.moderated };
   const tasks = board.tasks.filter((t) => !project || t.projectId === project);
 
   // Uma coluna por pessoa que tem atividade (ou pedido chegando); você primeiro.
@@ -61,10 +60,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
           <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${CHIP[t.status]}`}>{STATUS_NAME[t.status]}</span>
           <span className="text-right text-xs text-tinta-suave">{where(t)}</span>
         </span>
-        <span className="flex items-start justify-between gap-2">
-          <strong className="min-w-0 text-[15px] leading-snug [overflow-wrap:anywhere]">{t.title}</strong>
-          {!ghost && canEdit(viewer, t) && <EditTaskButton task={t} options={options} />}
-        </span>
+        <strong className="text-[15px] leading-snug [overflow-wrap:anywhere]">{t.title}</strong>
         {arriving ? (
           <>
             {arriving.note && <span className="text-[13px] text-tinta-suave">“{arriving.note}”</span>}
@@ -86,7 +82,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
             )}
           </span>
         ))}
-        {!ghost && !passing && canMove(viewer, t) && (
+        {!ghost && !passing && canMove(options, t) && (
           <span className="flex gap-1.5">
             {mineLane ? (
               <PassButton
@@ -111,6 +107,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
             </form>
           </span>
         )}
+        {!ghost && <TaskActions task={t} options={options} />}
       </article>
     );
   };

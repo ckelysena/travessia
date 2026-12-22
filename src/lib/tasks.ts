@@ -27,6 +27,9 @@ export const canMove = (v: Viewer, t: Task) => t.doing.includes(v.meId) || v.mod
 export const canEdit = (v: Viewer, t: Task) => canMove(v, t) || t.authorId === v.meId;
 export const canRemovePeople = (v: Viewer, t: Task) => t.authorId === v.meId || v.moderated.includes(t.projectId);
 
+// Excluir apaga para todo mundo: numa atividade de várias pessoas, só quem criou ou quem organiza.
+export const canDelete = (v: Viewer, t: Task) => canRemovePeople(v, t) || (t.doing.length === 1 && t.doing[0] === v.meId);
+
 export function joinNames(names: string[]) {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 }
