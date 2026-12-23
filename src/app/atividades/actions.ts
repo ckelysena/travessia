@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { MOCK, requireUser } from "@/lib/data";
 import type { TaskStatus } from "@/lib/types";
 
-// Toda regra de permissão está no banco (funções da migrations 20261211090000, 20261222230000 e 20261223050000).
+// Toda regra de permissão está no banco (funções da migrations 20261211090000, 20261222230000 e 20261223060000).
 async function call(fn: string, args: Record<string, unknown>, failure: string) {
   if (MOCK) return;
   const { supabase } = await requireUser();
