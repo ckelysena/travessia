@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { answerHandoff } from "./actions";
 import { NewTaskForm, type TaskFormOptions } from "./client";
-import { eventText, firstName, joinNames } from "@/lib/tasks";
+import { dueInfo, eventText, firstName, joinNames } from "@/lib/tasks";
 import { shortDate } from "@/lib/format";
 import type { TasksBoard } from "@/lib/types";
 
@@ -92,6 +92,7 @@ export function IncomingRequests({ board, project }: { board: TasksBoard; projec
                 {projectName.get(t.projectId)}
                 {t.ideaTitle ? ` · ${t.ideaTitle}` : ""}
                 {invite.note ? ` · “${invite.note}”` : ""}
+                {t.dueOn ? ` · ${dueInfo(t)?.text}` : ""}
                 { ` · pedido em ${shortDate(invite.at)}`}
               </span>
               <span className="hidden text-[13px] text-tinta-suave sm:block">{invite.replaces ? `Se aceitar, ela vai para a sua coluna. Se recusar, continua com ${others}.` : `Se aceitar, vocês fazem juntos: ${others} e você.`}</span>

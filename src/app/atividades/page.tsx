@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { cancelHandoff, setTaskStatus } from "./actions";
+import { DueBadge } from "./due-badge";
 import { PassButton, TaskActions } from "./client";
 import { formOptions, IncomingRequests, shortProject, TasksHeader, TasksHistory } from "./parts";
 import { getTasksBoard } from "@/lib/data";
@@ -61,6 +62,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
           <span className="text-right text-xs text-tinta-suave">{where(t)}</span>
         </span>
         <strong className="text-[15px] leading-snug [overflow-wrap:anywhere]">{t.title}</strong>
+        <DueBadge task={t} />
         {arriving ? (
           <>
             {arriving.note && <span className="text-[13px] text-tinta-suave">“{arriving.note}”</span>}

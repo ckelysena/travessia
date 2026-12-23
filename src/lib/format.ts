@@ -14,6 +14,14 @@ export function longDate(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
 }
 
+// Datas sem hora (AAAA-MM-DD), como a previsão de entrega. O ano só aparece quando não é o atual.
+export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+export function dayDate(day: string) {
+  const year = day.slice(0, 4) === today().slice(0, 4) ? undefined : "numeric";
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("pt-BR", { day: "numeric", month: "short", year, timeZone: "UTC" }).replace(".", "");
+}
+
 export function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }

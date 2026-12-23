@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { MOCK, requireUser } from "@/lib/data";
 import type { TaskStatus } from "@/lib/types";
 
-// Toda regra de permissão está no banco (funções da migrations 20261211090000 e 20261222230000).
+// Toda regra de permissão está no banco (funções da migrations 20261211090000, 20261222230000 e 20261223050000).
 async function call(fn: string, args: Record<string, unknown>, failure: string) {
   if (MOCK) return;
   const { supabase } = await requireUser();
@@ -22,8 +22,9 @@ function readTask(formData: FormData) {
   const ideaId = String(formData.get("ideaId") ?? "");
   const people = formData.getAll("people").map(String).filter(Boolean);
   const note = String(formData.get("note") ?? "").trim();
+  const due = String(formData.get("due") ?? "");
   if (!title || !projectId || people.length === 0) return null;
-  return { p_title: title, p_project: projectId, p_idea: ideaId || null, p_people: people, p_note: note };
+  return { p_title: title, p_project: projectId, p_idea: ideaId || null, p_people: people, p_note: note, p_due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null };
 }
 
 export async function createTask(formData: FormData) {

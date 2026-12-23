@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "@/components/avatar";
+import { DueBadge } from "./due-badge";
 import { createTask, deleteTask, editTask, reassignTask, requestHandoff, setTaskStatus } from "./actions";
 import { canDelete, canEdit, canMove, canRemovePeople, isEveryone, joinNames, STATUS_NAME, TASK_STATUS } from "@/lib/tasks";
 import type { Task, TaskPerson, TaskStatus } from "@/lib/types";
@@ -96,6 +97,10 @@ function TaskFields({ options, task, defaultProject, submit, busy, error, onCanc
             <option key={i.id} value={i.id}>{i.title}</option>
           ))}
         </select>
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Previsão de entrega (opcional)
+        <input type="date" name="due" min="2020-01-01" max="2099-12-31" defaultValue={task?.dueOn ?? ""} className={`h-11 w-full min-w-0 ${field}`} />
       </label>
       <fieldset className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
         <legend className="mb-1.5 p-0 text-sm font-semibold">Quem vai fazer (uma ou mais pessoas)</legend>
@@ -475,6 +480,7 @@ export function KanbanBoard({
           {projectShort[t.projectId]}
           {t.ideaTitle ? ` · ${t.ideaTitle}` : ""}
         </span>
+        <DueBadge task={t} />
         {t.invites.map((i) => (
           <span key={i.to} className="self-start rounded-full border-[1.5px] border-dashed border-azul px-2.5 py-0.5 text-xs font-bold text-azul-tinta">
             {i.replaces ? "Passando para" : "Pedido para"} {i.to === meId ? "você" : name(i.to)}, aguardando aceite
