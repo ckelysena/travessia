@@ -1,4 +1,4 @@
-# TravessIA
+# ATMANIRA
 
 App de ideação em equipe: registre ideias, receba contribuições de outras pessoas e use uma IA (com a sua própria chave) para pensar junto. Só a organizadora aprova, edita ou descarta. A IA nunca adiciona nada sozinha.
 
@@ -22,7 +22,7 @@ App de ideação em equipe: registre ideias, receba contribuições de outras pe
 
 ## Configuração do Supabase
 
-- **Authentication › URL Configuration**: em *Site URL* coloque a URL do app (ex.: `https://travessia.vercel.app`) e em *Redirect URLs* adicione `http://localhost:3000/**` e `https://SEU-APP.vercel.app/**`.
+- **Authentication › URL Configuration**: em *Site URL* coloque a URL do app (ex.: `https://atmanira.vercel.app`) e em *Redirect URLs* adicione `http://localhost:3000/**` e `https://SEU-APP.vercel.app/**`.
 
 ## Estrutura
 
