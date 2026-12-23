@@ -118,6 +118,7 @@ export type Task = {
   authorId: string;
   doing: string[]; // quem está fazendo (uma, várias ou todas as pessoas)
   invites: TaskInvite[]; // quem foi chamada e ainda não respondeu
+  dueOn: string | null; // previsão de entrega (AAAA-MM-DD)
   createdAt: string;
 };
 

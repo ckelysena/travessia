@@ -389,7 +389,7 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
   const [{ data: tasks }, { data: profiles }, { data: projects }, { data: ideas }, { data: roles }, { data: log }] = await Promise.all([
     supabase
       .from("tasks")
-      .select("id, project_id, idea_id, title, status, author_id, created_at, task_people(user_id, state, invited_by, replaces, note, created_at)")
+      .select("id, project_id, idea_id, title, status, author_id, due_on, created_at, task_people(user_id, state, invited_by, replaces, note, created_at)")
       .order("created_at", { ascending: true })
       .order("created_at", { referencedTable: "task_people", ascending: true }),
     // Quem teve o acesso bloqueado sai de todos os projetos; aqui basta saber se está em algum.
@@ -431,6 +431,7 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
       invites: t.task_people
         .filter((p) => p.state === "invited")
         .map((p) => ({ to: p.user_id, by: p.invited_by, replaces: p.replaces, note: p.note, at: p.created_at })),
+      dueOn: t.due_on,
       createdAt: t.created_at,
     })),
     people,
