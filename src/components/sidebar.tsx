@@ -23,8 +23,8 @@ export function Sidebar({ projects, activeProjectId, me, pendingTotal, isAdmin, 
       aria-label="Menu principal"
       className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col gap-7 overflow-y-auto bg-painel px-5 py-7 text-[#E6E5EE] lg:flex"
     >
-      <Link href="/" aria-label="TravessIA, início" className="text-inherit no-underline">
-        <Logo ink="#E6E5EE" accent="#F0B429" />
+      <Link href="/" aria-label="ATMANIRA, início" className="text-inherit no-underline">
+        <Logo ink="#E6E5EE" />
       </Link>
 
       <ActivitiesLink on={active === "atividades"} />
@@ -116,7 +116,7 @@ export function PeopleIcon({ size = 18 }: { size?: number }) {
 }
 
 // Atividades fica no menu principal, acima dos projetos. O selo conta os pedidos que esperam você.
-// Projetos agrupados por pasta (Brainstorm, TRAVESSIA...). O nome da pasta leva até ela.
+// Projetos agrupados por pasta (Brainstorm, ATMANIRA...). O nome da pasta leva até ela.
 async function ProjectsNav({ projects, activeProjectId }: { projects: ProjectLink[]; activeProjectId?: string }) {
   const folders = await getFolders();
   const loose = projects.filter((p) => !folders.some((f) => f.id === p.folderId));
