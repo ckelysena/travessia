@@ -58,7 +58,7 @@ export async function editProject(projectId: string, formData: FormData) {
   const name = String(formData.get("name") ?? "").trim().slice(0, 120);
   const description = String(formData.get("description") ?? "").trim().slice(0, 4000);
   if (!name) return;
-  // Pasta do projeto (Brainstorm, TRAVESSIA...). Só vem no formulário quando há pastas.
+  // Pasta do projeto (Brainstorm, ATMANIRA...). Só vem no formulário quando há pastas.
   const folderId = formData.get("folderId");
   const changes: { name: string; description: string; folder_id?: string } = { name, description };
   if (typeof folderId === "string" && folderId) changes.folder_id = folderId;
@@ -67,7 +67,7 @@ export async function editProject(projectId: string, formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-// ---------- Pastas (ex.: Brainstorm, TRAVESSIA) ----------
+// ---------- Pastas (ex.: Brainstorm, ATMANIRA) ----------
 // Só o administrador cria pastas; o banco confere de novo.
 export async function createFolder(formData: FormData) {
   const { supabase } = await requireUser();

@@ -12,19 +12,17 @@ export function BridgeIcon({ size = 30, ink = "var(--color-tinta)" }: { size?: n
 export function Logo({
   size = 30,
   ink = "var(--color-tinta)",
-  accent = "var(--ia-borda)",
   textSize = 24,
 }: {
   size?: number;
   ink?: string;
-  accent?: string;
   textSize?: number;
 }) {
   return (
     <span className="flex items-center gap-2.5">
       <BridgeIcon size={size} ink={ink} />
       <span className="font-display font-extrabold tracking-[-0.02em]" style={{ fontSize: textSize, color: ink }}>
-        travess<span style={{ color: accent }}>IA</span>
+        ATMANIRA
       </span>
     </span>
   );
