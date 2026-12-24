@@ -22,6 +22,24 @@ export function dayDate(day: string) {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("pt-BR", { day: "numeric", month: "short", year, timeZone: "UTC" }).replace(".", "");
 }
 
+// O dia (AAAA-MM-DD) e a hora de um registro, no horário de Brasília.
+export const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+export function hourOf(iso: string) {
+  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+}
+
+// Título de um dia: "Hoje, 24 de dezembro", "Ontem, 23 de dezembro", "Terça-feira, 22 de dezembro".
+export function dayTitle(day: string) {
+  const now = today();
+  const date = new Date(`${day}T00:00:00Z`);
+  const daysAgo = Math.round((Date.parse(now) - date.getTime()) / 86_400_000);
+  const year = day.slice(0, 4) === now.slice(0, 4) ? undefined : "numeric";
+  const weekday = date.toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" });
+  const name = daysAgo === 0 ? "Hoje" : daysAgo === 1 ? "Ontem" : weekday[0].toUpperCase() + weekday.slice(1);
+  return `${name}, ${date.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year, timeZone: "UTC" })}`;
+}
+
 export function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
