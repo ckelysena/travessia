@@ -3,7 +3,7 @@ import { Avatar } from "@/components/avatar";
 import { answerHandoff } from "./actions";
 import { NewTaskForm, type TaskFormOptions } from "./client";
 import { dueInfo, eventText, firstName, joinNames } from "@/lib/tasks";
-import { dayOf, dayTitle, hourOf, shortDate } from "@/lib/format";
+import { dayOf, dayTitle, hourOf, plural, shortDate } from "@/lib/format";
 import type { TasksBoard } from "@/lib/types";
 
 export function shortProject(name: string) {
@@ -15,6 +15,10 @@ const PeopleIcon = () => (
 );
 const BoardIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="5" height="10" rx="1.5" /><rect x="17" y="4" width="4" height="13" rx="1.5" /></svg>
+);
+
+const ChevronIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-tinta-suave transition-transform group-open:rotate-180 motion-reduce:transition-none"><path d="m6 9 6 6 6-6" /></svg>
 );
 
 // O que os formulários de criar e editar precisam: você primeiro, depois a equipe em ordem alfabética.
@@ -122,21 +126,25 @@ export function IncomingRequests({ board, project }: { board: TasksBoard; projec
 }
 
 export function TasksHistory({ board, project, title }: { board: TasksBoard; project: string; title: string }) {
-  const events = board.history.filter((e) => !project || e.projectId === project).slice(0, 15);
-  // Os registros já vêm do mais novo para o mais antigo; cada dia vira um bloco.
-  const days = [...new Set(events.map((e) => dayOf(e.createdAt)))].map((day) => ({ day, items: events.filter((e) => dayOf(e.createdAt) === day) }));
+  const events = board.history.filter((e) => !project || e.projectId === project);
+  // Os registros já vêm do mais novo para o mais antigo; cada dia vira um bloco fechado, que abre no clique.
+  const days = [...new Set(events.map((e) => dayOf(e.createdAt)))].map((day) => ({ day, items: events.filter((e) => dayOf(e.createdAt) === day) })).slice(0, 15);
   return (
     <section aria-label={title} className="flex max-w-[760px] flex-col gap-2.5">
       <h2 className="m-0 text-[22px] font-bold">{title}</h2>
-      <p className="m-0 text-sm text-tinta-suave">Toda criação, edição, mudança de situação e passagem fica aqui, com quem fez e quando.</p>
+      <p className="m-0 text-sm text-tinta-suave">Toda criação, edição, mudança de situação e passagem fica aqui, com quem fez e quando. Clique em um dia para ver as alterações.</p>
       {events.length === 0 ? (
         <p className="m-0 rounded-[18px] bg-cartao p-5 text-tinta-suave">Nada por aqui ainda.</p>
       ) : (
-        <div className="flex flex-col gap-5 pt-1.5">
+        <div className="flex flex-col gap-2.5 pt-1.5">
           {days.map(({ day, items }) => (
-            <div key={day} className="flex flex-col gap-2">
-              <h3 className="m-0 text-[15px] font-bold">{dayTitle(day)}</h3>
-              <ol className="m-0 flex list-none flex-col rounded-[18px] bg-cartao px-5 py-1.5">
+            <details key={day} className="group rounded-[18px] bg-cartao px-5">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-[18px] py-3 [&::-webkit-details-marker]:hidden">
+                <h3 className="m-0 min-w-0 flex-1 text-[15px] font-bold">{dayTitle(day)}</h3>
+                <span className="text-[13px] whitespace-nowrap text-tinta-suave">{plural(items.length, "alteração", "alterações")}</span>
+                <ChevronIcon />
+              </summary>
+              <ol className="m-0 flex list-none flex-col border-t border-linha p-0 pb-1.5">
                 {items.map((e) => (
                   <li key={e.id} className="flex items-start gap-3 border-b border-linha py-3 last:border-b-0">
                     <span className="mt-[7px] size-2.5 shrink-0 rounded-full" style={{ background: (e.actorId && board.people[e.actorId]?.color) || "#9A99AA" }} />
@@ -145,7 +153,7 @@ export function TasksHistory({ board, project, title }: { board: TasksBoard; pro
                   </li>
                 ))}
               </ol>
-            </div>
+            </details>
           ))}
         </div>
       )}

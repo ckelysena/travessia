@@ -407,7 +407,7 @@ export async function getTasksBoard(): Promise<import("@/lib/types").TasksBoard>
       // Pelo nome da ação: quando a atividade é excluída, task_id fica vazio, e o histórico precisa continuar.
       .like("action", "task_%")
       .order("created_at", { ascending: false })
-      .limit(60),
+      .limit(300),
   ]);
   const people: Record<string, import("@/lib/types").TaskPerson> = {};
   for (const p of profiles ?? []) {
