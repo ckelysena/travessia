@@ -3,7 +3,7 @@ import { Avatar } from "@/components/avatar";
 import { answerHandoff } from "./actions";
 import { NewTaskForm, type TaskFormOptions } from "./client";
 import { dueInfo, eventText, firstName, joinNames } from "@/lib/tasks";
-import { shortDate } from "@/lib/format";
+import { dayOf, dayTitle, hourOf, shortDate } from "@/lib/format";
 import type { TasksBoard } from "@/lib/types";
 
 export function shortProject(name: string) {
@@ -123,6 +123,8 @@ export function IncomingRequests({ board, project }: { board: TasksBoard; projec
 
 export function TasksHistory({ board, project, title }: { board: TasksBoard; project: string; title: string }) {
   const events = board.history.filter((e) => !project || e.projectId === project).slice(0, 15);
+  // Os registros já vêm do mais novo para o mais antigo; cada dia vira um bloco.
+  const days = [...new Set(events.map((e) => dayOf(e.createdAt)))].map((day) => ({ day, items: events.filter((e) => dayOf(e.createdAt) === day) }));
   return (
     <section aria-label={title} className="flex max-w-[760px] flex-col gap-2.5">
       <h2 className="m-0 text-[22px] font-bold">{title}</h2>
@@ -130,15 +132,22 @@ export function TasksHistory({ board, project, title }: { board: TasksBoard; pro
       {events.length === 0 ? (
         <p className="m-0 rounded-[18px] bg-cartao p-5 text-tinta-suave">Nada por aqui ainda.</p>
       ) : (
-        <ol className="m-0 flex list-none flex-col rounded-[18px] bg-cartao px-5 py-1.5">
-          {events.map((e) => (
-            <li key={e.id} className="flex items-start gap-3 border-b border-linha py-3 last:border-b-0">
-              <span className="mt-[7px] size-2.5 shrink-0 rounded-full" style={{ background: (e.actorId && board.people[e.actorId]?.color) || "#9A99AA" }} />
-              <span className="flex-1">{eventText(e, board.people, board.me.id)}</span>
-              <span className="text-[13px] whitespace-nowrap text-tinta-suave">{shortDate(e.createdAt)}</span>
-            </li>
+        <div className="flex flex-col gap-5 pt-1.5">
+          {days.map(({ day, items }) => (
+            <div key={day} className="flex flex-col gap-2">
+              <h3 className="m-0 text-[15px] font-bold">{dayTitle(day)}</h3>
+              <ol className="m-0 flex list-none flex-col rounded-[18px] bg-cartao px-5 py-1.5">
+                {items.map((e) => (
+                  <li key={e.id} className="flex items-start gap-3 border-b border-linha py-3 last:border-b-0">
+                    <span className="mt-[7px] size-2.5 shrink-0 rounded-full" style={{ background: (e.actorId && board.people[e.actorId]?.color) || "#9A99AA" }} />
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{eventText(e, board.people, board.me.id)}</span>
+                    <time dateTime={e.createdAt} className="text-[13px] leading-6 whitespace-nowrap text-tinta-suave">{hourOf(e.createdAt)}</time>
+                  </li>
+                ))}
+              </ol>
+            </div>
           ))}
-        </ol>
+        </div>
       )}
     </section>
   );
