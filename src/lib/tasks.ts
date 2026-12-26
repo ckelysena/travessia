@@ -45,6 +45,11 @@ export function joinNames(names: string[]) {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 }
 
+// Em "todas concluem", quem foi chamada para fazer junto e ainda não respondeu também conta.
+const team = (t: Task) => [...t.doing, ...t.invites.filter((i) => !i.replaces).map((i) => i.to)];
+export const needsEveryone = (t: Task) => t.finish === "all" && team(t).length > 1;
+export const partsLeft = (t: Task) => team(t).filter((id) => !t.finished.includes(id));
+
 export const isEveryone = (ids: string[], available: string[]) =>
   available.length > 1 && available.every((id) => ids.includes(id));
 
@@ -78,6 +83,15 @@ export function eventText(e: TaskEvent, people: Record<string, TaskPerson>, meId
       return `${actor} chamou ${list} para ${title}.`;
     case "task_status":
       return `${actor} moveu ${title} de ${status(e.after.from_status)} para ${status(e.after.to_status)}.`;
+    case "task_finish_rule":
+      return e.after.finish === "all" ? `${actor} mudou ${title}: agora termina quando todos concluírem.` : `${actor} mudou ${title}: agora basta uma pessoa concluir.`;
+    case "task_part_done":
+      return `${actor} concluiu a sua parte em ${title}.`;
+    case "task_part_undone":
+      return `${actor} reabriu a sua parte em ${title}.`;
+    case "task_finished":
+      if (e.after.part === "true") return `${actor} concluiu a sua parte, e ${title} ficou Feita: todos concluíram.`;
+      return `${title} ficou Feita depois de uma mudança de ${who(e.actorId)}: ${e.after.finish === "all" ? "não faltava mais ninguém" : "agora basta uma pessoa concluir"}.`;
     case "task_handoff_requested":
       return `${actor} pediu para passar ${title} para ${who(e.after.to)}.`;
     case "task_handoff_accepted":

@@ -111,7 +111,7 @@ export function mockTasksBoard(): import("@/lib/types").TasksBoard {
   const me = meP();
   const people = Object.fromEntries(Object.values(P).map((p) => [p.id, { id: p.id, name: p.name, initials: p.initials, color: p.color }]));
   const t = (id: string, projectId: string, title: string, ideaTitle: string | null, status: "todo" | "doing" | "done", ownerId: string, extra: Partial<import("@/lib/types").Task> = {}) => ({
-    id, projectId, title, ideaId: ideaTitle ? id + "-i" : null, ideaTitle, status, doing: [ownerId], authorId: ownerId, invites: [], dueOn: null, createdAt: "2026-12-05T12:00:00Z", ...extra,
+    id, projectId, title, ideaId: ideaTitle ? id + "-i" : null, ideaTitle, status, doing: [ownerId], authorId: ownerId, invites: [], finish: "all" as const, finished: [], dueOn: null, createdAt: "2026-12-05T12:00:00Z", ...extra,
   });
   const day = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   return {
@@ -124,18 +124,20 @@ export function mockTasksBoard(): import("@/lib/types").TasksBoard {
     tasks: [
       t("a1", "demo", "Definir as metas da primeira semana", "Metas pequenas", "todo", "ma", { dueOn: day(12) }),
       t("a2", "demo", "Revisar o roteiro do vídeo", "Vídeo de boas-vindas", "doing", "ma", { dueOn: day(0) }),
-      t("a3", "demo", "Desenhar as telas do tour guiado", "Tour guiado", "doing", "dr", { doing: ["dr", "ma", "jp"], dueOn: day(-2) }),
+      t("a3", "demo", "Desenhar as telas do tour guiado", "Tour guiado", "doing", "dr", { doing: ["dr", "ma", "jp"], finish: "all", finished: ["jp"], dueOn: day(-2) }),
       t("a4", "demo", "Escrever os textos do tour", "Tour guiado", "todo", "dr", { dueOn: day(5), invites: [{ to: me.id, by: "dr", replaces: "dr", note: "Você já está no roteiro do vídeo, e os textos do tour falam a mesma língua.", at: "2026-12-10T12:00:00Z" }] }),
       t("a5", "demo", "Montar o checklist compartilhado", "Checklist", "done", "jp", { dueOn: day(-6) }),
       t("a6", "demo", "Avisar o gerente de conta no 3º dia", "Tour guiado", "todo", "jp"),
       t("a7", "demo", "Gravar o vídeo de boas-vindas", "Vídeo de boas-vindas", "doing", "cm"),
       t("a8", "demo", "Legendar o vídeo", "Vídeo de boas-vindas", "todo", me.id, { invites: [{ to: "cm", by: me.id, replaces: me.id, note: "Você conhece o roteiro.", at: "2026-12-11T12:00:00Z" }] }),
       t("b1", "loja", "Pesquisar pontos para a loja", "Bairro com movimento", "doing", "jp"),
-      t("b2", "loja", "Fechar o orçamento da reforma", "Reforma enxuta", "todo", "ma", { doing: Object.keys(P) }),
+      t("b2", "loja", "Fechar o orçamento da reforma", "Reforma enxuta", "todo", "ma", { doing: Object.keys(P), finish: "any" }),
       t("c1", "zap", "Montar as respostas prontas", "Respostas rápidas", "doing", "dr"),
       t("c2", "zap", "Gravar o áudio de boas-vindas", null, "done", "cm"),
     ],
     history: [
+      { id: 11, actorId: "jp", action: "task_part_done", projectId: "demo", after: { title: "Desenhar as telas do tour guiado" }, createdAt: "2026-12-12T16:00:00Z" },
+      { id: 10, actorId: "dr", action: "task_finish_rule", projectId: "demo", after: { title: "Desenhar as telas do tour guiado", finish: "all" }, createdAt: "2026-12-12T15:00:00Z" },
       { id: 9, actorId: "ma", action: "task_due", projectId: "demo", after: { title: "Definir as metas da primeira semana", from_due: day(5), to_due: day(12) }, createdAt: "2026-12-12T14:00:00Z" },
       { id: 8, actorId: "ma", action: "task_people_added", projectId: "demo", after: { title: "Desenhar as telas do tour guiado" }, people: ["ma", "jp"], createdAt: "2026-12-12T12:00:00Z" },
       { id: 7, actorId: "dr", action: "task_renamed", projectId: "demo", after: { title: "Desenhar as telas do tour guiado", from_title: "Desenhar telas" }, createdAt: "2026-12-12T10:00:00Z" },

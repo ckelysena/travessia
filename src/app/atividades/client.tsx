@@ -1,12 +1,13 @@
 "use client";
 
-import { type FormEvent, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { type FormEvent, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "@/components/avatar";
 import { DueBadge } from "./due-badge";
-import { createTask, deleteTask, editTask, reassignTask, requestHandoff, setTaskStatus } from "./actions";
-import { canDelete, canEdit, canMove, canRemovePeople, isEveryone, joinNames, STATUS_NAME, TASK_STATUS } from "@/lib/tasks";
-import type { Task, TaskPerson, TaskStatus } from "@/lib/types";
+import { FinishInfo } from "./finish-info";
+import { createTask, deleteTask, editTask, reassignTask, requestHandoff, setTaskPart, setTaskStatus } from "./actions";
+import { canDelete, canEdit, canMove, canRemovePeople, isEveryone, joinNames, needsEveryone, partsLeft, STATUS_NAME, TASK_STATUS } from "@/lib/tasks";
+import type { Task, TaskFinish, TaskPerson, TaskStatus } from "@/lib/types";
 
 const field = "rounded-xl border-[1.5px] border-campo bg-cartao px-3.5 font-normal text-tinta";
 
@@ -40,6 +41,8 @@ function TaskFields({ options, task, defaultProject, submit, busy, error, onCanc
   }, [task, meId]);
   const [project, setProject] = useState(task?.projectId ?? (defaultProject || projects[0]?.id || ""));
   const [chosen, setChosen] = useState<string[]>(start);
+
+  const [finish, setFinish] = useState<TaskFinish>(task?.finish ?? "all");
 
   const people = options.people.filter((p) => available.includes(p.id) || start.includes(p.id));
   const canRemove = !task || canRemovePeople(options, task);
@@ -130,6 +133,29 @@ function TaskFields({ options, task, defaultProject, submit, busy, error, onCanc
           );
         })}
       </fieldset>
+      {chosen.length > 1 && (
+        <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+          <legend className="mb-1.5 p-0 text-sm font-semibold">Quando a atividade termina?</legend>
+          {FINISH.map((f) => (
+            <label
+              key={f.key}
+              className={`flex min-h-11 items-start gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-azul ${
+                finish === f.key ? "border-azul bg-azul-fundo" : "border-campo"
+              } ${canRemove ? "cursor-pointer" : "cursor-not-allowed opacity-70"}`}
+            >
+              <input type="radio" name="finish" value={f.key} checked={finish === f.key} disabled={!canRemove} onChange={() => setFinish(f.key)} className="mt-0.5 size-4 shrink-0 accent-azul" />
+              <span className="flex flex-col">
+                <strong className="font-semibold">{f.label}</strong>
+                <span className="text-[13px] text-tinta-suave">{f.help}</span>
+              </span>
+            </label>
+          ))}
+          {!canRemove && <p className="m-0 text-[13px] text-tinta-suave">Só quem criou ou quem organiza muda esta opção.</p>}
+          {task && task.status !== "done" && task.finished.length > 0 && finish === "any" && (
+            <p role="status" className="m-0 text-[13px] font-semibold">Já tem gente que concluiu a sua parte: ao salvar, a atividade fica Feita.</p>
+          )}
+        </fieldset>
+      )}
       {isRequest && (
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Recado para quem recebe
@@ -149,6 +175,11 @@ function TaskFields({ options, task, defaultProject, submit, busy, error, onCanc
     </>
   );
 }
+
+const FINISH: { key: TaskFinish; label: string; help: string }[] = [
+  { key: "all", label: "Só quando todos concluírem", help: "Cada pessoa marca a sua parte." },
+  { key: "any", label: "Basta uma pessoa concluir", help: "Quando a primeira terminar, fica Feita para todas." },
+];
 
 // Envia sem o React limpar os campos: se der erro, o que a pessoa escreveu continua lá.
 function useSave(save: (fd: FormData) => Promise<void>, failure: string, done: () => void) {
@@ -406,7 +437,8 @@ export function KanbanBoard({
   projectShort: Record<string, string>;
 }) {
   const { meId } = options;
-  const [moved, setMoved] = useState<Record<string, TaskStatus>>({});
+  // Mostra a mudança na hora; quando o servidor responde, vale o que ele diz.
+  const [list, change] = useOptimistic(tasks, (now, c: Partial<Task> & { id: string }) => now.map((t) => (t.id === c.id ? { ...t, ...c } : t)));
   const [who, setWho] = useState("");
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<TaskStatus | null>(null);
@@ -414,7 +446,6 @@ export function KanbanBoard({
   const [flash, setFlash] = useState("");
   const [, start] = useTransition();
 
-  const list = useMemo(() => tasks.map((t) => ({ ...t, status: moved[t.id] ?? t.status })), [tasks, moved]);
   const owners = [...new Set(tasks.flatMap((t) => t.doing))].map((id) => people[id]).filter(Boolean);
   const shown = list.filter((t) => !who || t.doing.includes(who));
   const can = (t: Task) => canMove(options, t);
@@ -424,14 +455,39 @@ export function KanbanBoard({
     setDrag(null);
     setOver(null);
     if (t.status === to || !can(t)) return;
-    setMoved((m) => ({ ...m, [t.id]: to }));
+    if (to === "done" && needsEveryone(t)) {
+      if (!t.doing.includes(meId)) setFlash(`“${t.title}” só termina quando todos concluírem. Cada pessoa marca a sua parte.`);
+      else if (!t.finished.includes(meId)) setPart(t, true);
+      return;
+    }
+    const finished = to === "doing" && t.doing.includes(meId) ? t.finished.filter((id) => id !== meId) : to === "done" ? t.finished : [];
     setFlash(`“${t.title}” agora está em ${STATUS_NAME[to]}.`);
     start(async () => {
+      change({ id: t.id, status: to, finished });
       try {
         await setTaskStatus(t.id, to);
       } catch {
-        setMoved((m) => ({ ...m, [t.id]: t.status }));
         setFlash(`Não deu para mover “${t.title}”. Tente de novo.`);
+      }
+    });
+  };
+
+  const setPart = (t: Task, done: boolean) => {
+    const finished = done ? [...t.finished, meId] : t.finished.filter((id) => id !== meId);
+    const left = partsLeft({ ...t, finished });
+    setFlash(
+      !done
+        ? `Você reabriu a sua parte em “${t.title}”.`
+        : left.length === 0
+          ? `Todos concluíram: “${t.title}” agora está em ${STATUS_NAME.done}.`
+          : `Sua parte em “${t.title}” está concluída. ${left.length === 1 ? "Falta" : "Faltam"} ${joinNames(left.map(name))}.`,
+    );
+    start(async () => {
+      change({ id: t.id, finished, status: left.length === 0 ? "done" : "doing" });
+      try {
+        await setTaskPart(t.id, done);
+      } catch {
+        setFlash(`Não deu para mudar a sua parte em “${t.title}”. Tente de novo.`);
       }
     });
   };
@@ -439,11 +495,13 @@ export function KanbanBoard({
   const chip = (on: boolean) =>
     `flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ${on ? "border-2 border-tinta bg-cartao" : "border-[1.5px] border-campo"}`;
 
-  const card = (t: Task & { status: TaskStatus }) => {
+  const card = (t: Task) => {
     const ids = [...t.doing].sort((a, b) => Number(b === meId) - Number(a === meId)); // você primeiro
     const doing = ids.map((id) => people[id]).filter(Boolean);
     const names = isEveryone(t.doing, options.available) ? "Todos" : doing.length === 1 && doing[0].id !== meId ? doing[0].name : joinNames(ids.map(name));
     const ok = can(t);
+    const eachOne = t.status !== "done" && needsEveryone(t);
+    const partDone = eachOne && t.finished.includes(meId);
     return (
       <article
         key={t.id}
@@ -481,6 +539,7 @@ export function KanbanBoard({
           {t.ideaTitle ? ` · ${t.ideaTitle}` : ""}
         </span>
         <DueBadge task={t} />
+        <FinishInfo task={t} people={people} meId={meId} />
         {t.invites.map((i) => (
           <span key={i.to} className="self-start rounded-full border-[1.5px] border-dashed border-azul px-2.5 py-0.5 text-xs font-bold text-azul-tinta">
             {i.replaces ? "Passando para" : "Pedido para"} {i.to === meId ? "você" : name(i.to)}, aguardando aceite
@@ -489,6 +548,14 @@ export function KanbanBoard({
         {ok ? (
           <span className="flex gap-1.5">
             {TASK_STATUS.filter((s) => s.key !== t.status).map((s) => {
+              if (eachOne && s.key === "done") {
+                if (!t.doing.includes(meId)) return null;
+                return (
+                  <button key={s.key} onClick={() => setPart(t, !partDone)} className="min-h-10 flex-1 rounded-[9px] border-[1.5px] border-campo px-1.5 text-[13px] font-semibold">
+                    {partDone ? "Reabrir minha parte" : "Concluir minha parte →"}
+                  </button>
+                );
+              }
               const back = TASK_STATUS.findIndex((x) => x.key === s.key) < TASK_STATUS.findIndex((x) => x.key === t.status);
               return (
                 <button key={s.key} onClick={() => move(t, s.key)} className="min-h-10 flex-1 rounded-[9px] border-[1.5px] border-campo text-[13px] font-semibold">
