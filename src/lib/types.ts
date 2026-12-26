@@ -106,6 +106,9 @@ export type Tool = {
 // Atividades: quem faz o quê, em todos os projetos.
 export type TaskStatus = "todo" | "doing" | "done";
 
+// Como uma atividade de várias pessoas termina: basta uma concluir, ou todas concluem.
+export type TaskFinish = "any" | "all";
+
 export type TaskPerson = { id: string; name: string; initials: string; color: string };
 
 export type Task = {
@@ -118,6 +121,8 @@ export type Task = {
   authorId: string;
   doing: string[]; // quem está fazendo (uma, várias ou todas as pessoas)
   invites: TaskInvite[]; // quem foi chamada e ainda não respondeu
+  finish: TaskFinish;
+  finished: string[]; // em "all", quem já concluiu a sua parte
   dueOn: string | null; // previsão de entrega (AAAA-MM-DD)
   createdAt: string;
 };

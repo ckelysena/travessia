@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
-import { cancelHandoff, setTaskStatus } from "./actions";
+import { cancelHandoff, setTaskPart, setTaskStatus } from "./actions";
 import { DueBadge } from "./due-badge";
+import { FinishInfo } from "./finish-info";
 import { PassButton, TaskActions } from "./client";
 import { formOptions, IncomingRequests, shortProject, TasksHeader, TasksHistory } from "./parts";
 import { getTasksBoard } from "@/lib/data";
-import { canMove, firstName, isEveryone, joinNames, NEXT_STATUS, pickProject, STATUS_NAME } from "@/lib/tasks";
+import { canMove, firstName, isEveryone, joinNames, needsEveryone, NEXT_STATUS, pickProject, STATUS_NAME } from "@/lib/tasks";
 import { plural, shortDate } from "@/lib/format";
 import type { Task, TaskPerson } from "@/lib/types";
 
@@ -14,6 +15,9 @@ const CHIP = {
   doing: "bg-azul-fundo text-azul-tinta",
   done: "bg-aprovado-fundo text-aprovado-tinta",
 } as const;
+
+// Ainda falta alguma coisa para esta pessoa? Quem já concluiu a sua parte não tem mais nada em aberto.
+const isOpenFor = (t: Task, id: string) => t.doing.includes(id) && t.status !== "done" && !t.finished.includes(id);
 
 export default async function TasksByPerson({ searchParams }: PageProps<"/atividades">) {
   const sp = await searchParams;
@@ -37,7 +41,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
     .filter((p): p is TaskPerson => !!p)
     .sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : a.name.localeCompare(b.name, "pt-BR")));
 
-  const mine = tasks.filter((t) => t.doing.includes(me) && t.status !== "done").length;
+  const mine = tasks.filter((t) => isOpenFor(t, me)).length;
   const where = (t: Task) => `${shortProject(projectName.get(t.projectId) ?? "")}${t.ideaTitle ? ` · ${t.ideaTitle}` : ""}`;
   const meta = (t: Task) => `Criada por ${t.authorId === me ? "você" : firstName(board.people[t.authorId])} em ${shortDate(t.createdAt)}`;
 
@@ -51,6 +55,9 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
     const together = isEveryone(t.doing, board.available) ? "Todos fazem juntos" : others.length ? `Junto com ${joinNames(others.map(name))}` : "";
     const waiting = t.invites.filter((i) => !i.replaces || i.replaces === lane.id);
     const passing = t.invites.some((i) => i.replaces === lane.id);
+    const eachOne = needsEveryone(t);
+    const partDone = t.status !== "done" && t.finished.includes(lane.id);
+    const next = NEXT_STATUS[t.status];
     return (
       <article
         key={`${lane.id}-${t.id}`}
@@ -58,7 +65,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
         style={ghost ? undefined : { boxShadow: `inset 4px 0 0 ${lane.color}` }}
       >
         <span className="flex items-center justify-between gap-2">
-          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${CHIP[t.status]}`}>{STATUS_NAME[t.status]}</span>
+          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${CHIP[partDone ? "done" : t.status]}`}>{partDone ? "Parte concluída" : STATUS_NAME[t.status]}</span>
           <span className="text-right text-xs text-tinta-suave">{where(t)}</span>
         </span>
         <strong className="text-[15px] leading-snug [overflow-wrap:anywhere]">{t.title}</strong>
@@ -72,6 +79,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
           <>
             <span className="text-[13px] text-tinta-suave">{meta(t)}</span>
             {together && <span className="text-[13px] font-semibold">{together}</span>}
+            <FinishInfo task={t} people={board.people} meId={me} />
           </>
         )}
         {!ghost && waiting.map((i) => (
@@ -86,7 +94,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
         ))}
         {!ghost && !passing && canMove(options, t) && (
           <span className="flex gap-1.5">
-            {mineLane ? (
+            {partDone ? null : mineLane ? (
               <PassButton
                 task={t}
                 projectName={projectName.get(t.projectId) ?? "o projeto"}
@@ -104,9 +112,18 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
                 className="flex min-h-10 flex-1 items-center justify-center rounded-[10px] border-[1.5px] border-campo text-sm font-semibold"
               />
             ) : null}
-            <form action={setTaskStatus.bind(null, t.id, NEXT_STATUS[t.status].to)} className="flex flex-1">
-              <button className="min-h-10 flex-1 rounded-[10px] bg-sutil text-sm font-semibold">{NEXT_STATUS[t.status].label}</button>
-            </form>
+            {/* Quando todos concluem, cada pessoa só mexe na própria parte. */}
+            {eachOne && t.status === "doing" ? (
+              mineLane && (
+                <form action={setTaskPart.bind(null, t.id, !partDone)} className="flex flex-1">
+                  <button className="min-h-10 flex-1 rounded-[10px] bg-sutil px-2 text-sm font-semibold">{partDone ? "Reabrir minha parte" : "Terminei minha parte"}</button>
+                </form>
+              )
+            ) : (
+              <form action={setTaskStatus.bind(null, t.id, next.to)} className="flex flex-1">
+                <button className="min-h-10 flex-1 rounded-[10px] bg-sutil text-sm font-semibold">{next.label}</button>
+              </form>
+            )}
           </span>
         )}
         {!ghost && <TaskActions task={t} options={options} />}
@@ -148,7 +165,7 @@ export default async function TasksByPerson({ searchParams }: PageProps<"/ativid
           {lanes.map((lane) => {
             const own = tasks.filter((t) => t.doing.includes(lane.id));
             const coming = tasks.filter((t) => t.invites.some((i) => i.to === lane.id));
-            const open = own.filter((t) => t.status !== "done").length;
+            const open = own.filter((t) => isOpenFor(t, lane.id)).length;
             const hideOnPhone = !teamTab && lane.id !== me;
             return (
               <section

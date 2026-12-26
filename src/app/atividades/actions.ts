@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { MOCK, requireUser } from "@/lib/data";
 import type { TaskStatus } from "@/lib/types";
 
-// Toda regra de permissão está no banco (funções da migrations 20261211090000, 20261222230000 e 20261223060000).
+// Toda regra de permissão está no banco (funções da migrations 20261211090000, 20261222230000, 20261223060000 e 20261226160000).
 async function call(fn: string, args: Record<string, unknown>, failure: string) {
   if (MOCK) return;
   const { supabase } = await requireUser();
@@ -23,8 +23,9 @@ function readTask(formData: FormData) {
   const people = formData.getAll("people").map(String).filter(Boolean);
   const note = String(formData.get("note") ?? "").trim();
   const due = String(formData.get("due") ?? "");
+  const finish = String(formData.get("finish") ?? "");
   if (!title || !projectId || people.length === 0) return null;
-  return { p_title: title, p_project: projectId, p_idea: ideaId || null, p_people: people, p_note: note, p_due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null };
+  return { p_title: title, p_project: projectId, p_idea: ideaId || null, p_people: people, p_note: note, p_due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null, p_finish: finish === "all" || finish === "any" ? finish : null };
 }
 
 export async function createTask(formData: FormData) {
@@ -40,6 +41,10 @@ export async function editTask(taskId: string, formData: FormData) {
 export async function setTaskStatus(taskId: string, status: TaskStatus) {
   if (!STATUSES.includes(status)) return;
   await call("set_task_status", { p_task: taskId, p_status: status }, "Não foi possível mudar a situação.");
+}
+
+export async function setTaskPart(taskId: string, done: boolean) {
+  await call("set_task_part", { p_task: taskId, p_done: done }, "Não foi possível mudar a sua parte.");
 }
 
 export async function requestHandoff(taskId: string, formData: FormData) {
